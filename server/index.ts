@@ -10,6 +10,7 @@ import { ACCOUNT, eventTypes, type Activity, type ConnectionStatus, type Dashboa
 import { normalize, simulate } from "./events";
 import { addWindowsSpeech } from "./windows-speech";
 import { getGiftRanking } from "./gift-ranking";
+import { getAudienceRanking } from "./audience-ranking";
 import { rankingMetrics, rankingPeriods, validDate, type RankingMetric, type RankingPeriod } from "../shared/ranking";
 
 const db = new PrismaClient({
@@ -140,6 +141,11 @@ app.use((req, res, next) => {
 app.use(express.json({ limit: "8kb" }));
 addWindowsSpeech(app);
 app.get("/api/dashboard", (_req, res) => res.json(dashboard));
+app.get("/api/rankings/likes", async (req, res) => {
+  const { period = "day" } = req.query;
+  if (period !== "day" && period !== "month" && period !== "year" && period !== "all") return res.sendStatus(400);
+  res.json(await getAudienceRanking(db, period));
+});
 app.get("/api/rankings/gifts", async (req, res) => {
   const { period = "day", metric = "diamonds", start, end } = req.query;
   if (typeof period !== "string" || !Object.hasOwn(rankingPeriods, period) ||
