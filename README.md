@@ -1,0 +1,64 @@
+# ERLMatador Live Tools
+
+Painel local para acompanhar a live pública de **@erlmatador** e simular eventos. A interface roda no navegador e o servidor escuta somente no endereço de loopback do Windows.
+
+## Iniciar no Windows
+
+Com o Node.js instalado, dê dois cliques em `Iniciar ERLMatador.cmd`. O arquivo prepara o banco, compila o painel e abre o navegador. Mantenha a janela do servidor aberta enquanto usar o painel.
+
+Use Node.js **24 LTS** ou **22.12+** da linha 22. Abra o PowerShell na pasta do projeto e execute:
+
+```powershell
+npm.cmd ci
+npm.cmd run setup
+npm.cmd run dev
+```
+
+Abra [o painel local](http://127.0.0.1:5173). Com a live pública no ar, clique em **Conectar ao TikTok**. Para experimentar sem uma live ativa, clique em um dos cinco botões de **Simulador de eventos**. O alerta aparece no próprio painel e o evento entra no feed com a origem **Simulado**.
+
+Para usar o painel compilado com um único servidor local:
+
+```powershell
+npm.cmd run build
+npm.cmd start
+```
+
+Nesse modo, abra [o painel compilado](http://127.0.0.1:4173). Use **Ctrl+C** para encerrar. Para executar os testes, rode `npm.cmd test`.
+
+## Leitor do chat
+
+No painel **Leitor do chat**, selecione uma voz local em português e clique em **Testar voz**. **Ativar leitura** toca uma amostra e começa a ler as próximas mensagens do chat. Para testar sem live, clique em **Mensagem** no simulador após ativar a leitura.
+
+O navegador usa as vozes locais que o Windows disponibiliza, com preferência por português do Brasil no modo automático. Se a lista estiver vazia, adicione uma voz portuguesa nas configurações de **Fala** do Windows e reabra o Edge ou Chrome. O áudio sai pelo dispositivo de reprodução do navegador. Para capturar esse áudio na transmissão, use a captura de áudio correspondente no LIVE Studio.
+
+A opção **Voz do Windows (português do Brasil)** usa diretamente a síntese local e a saída padrão do Windows. O leitor também recorre a essa opção se a voz do navegador falhar.
+
+Marque **Ler o nome do espectador** para editar **O que o bot fala**. Use `{nome}` para o espectador e `{mensagem}` para o texto do chat, como em `{nome} fala: {mensagem}`. O botão **Testar voz** lê uma amostra com a frase escolhida.
+
+É possível ajustar voz, velocidade, volume e tamanho máximo da mensagem. O leitor pode ignorar links e bloquear termos ou usuários separados por vírgulas. Termos são comparados por trecho, sem distinguir maiúsculas e acentos. A fila aceita até 20 mensagens em espera, com controles para pular a atual ou limpar todas. As preferências ficam salvas no navegador e a leitura começa desativada ao recarregar.
+
+## Alertas da live
+
+Em **Overlay**, escolha a posição, copie a URL e cole na fonte **Link** do LIVE Studio, se disponível. O [overlay padrão](http://127.0.0.1:4173/?overlay=alerts) cobre os quatro tipos, e a URL anterior de presentes continua disponível. Mantenha o ERLMatador aberto no mesmo computador. A página é transparente e fica vazia entre alertas. Os botões da prévia enviam testes também às fontes abertas. Atualize a URL no LIVE Studio se mudar a posição, os tipos habilitados ou a duração.
+
+No menu **Alertas**, ative ou desative presentes, seguidores, curtidas e compartilhamentos e ajuste a duração de cada tipo. **Testar alerta** usa o simulador e funciona sem live. Os alertas dos eventos reais aparecem no canto inferior direito em qualquer menu. A fila exibe um alerta por vez e prioriza os outros eventos quando há muitas curtidas. As preferências ficam salvas no navegador.
+
+## Dados locais
+
+O comando `setup` gera o Prisma Client e aplica a migração versionada em `prisma/live-tools.db`. O SQLite registra sessões de captura e eventos reais. Eventos simulados, os contadores do painel e as 40 entradas recentes ficam em memória. O horário exibido na sessão é o início da captura local. Uma interrupção abrupta do processo pode deixar o horário de encerramento em branco. Os dados incluem nomes de usuário e mensagens públicas recebidas durante a captura.
+
+## Limitações da conexão
+
+- O [TikTok-Live-Connector 2.5.0](https://github.com/zerodytrash/TikTok-Live-Connector/releases/tag/v2.5.0) é uma biblioteca não oficial. A captura anônima é de leitura e usa o nome público do perfil. A etapa não solicita senha, cookies privados ou tokens e não envia mensagens ao TikTok.
+- A conexão real exige internet e depende do TikTok e do serviço de assinatura Euler Stream usado pelo conector. Mudanças no protocolo, limites do provedor, restrições da sala e indisponibilidade podem impedir a conexão anônima. A aplicação local e seu simulador não exigem assinatura paga.
+- Eventos estão sujeitos a omissões e interrupções. A captura começa ao conectar, não recupera o intervalo perdido e requer uma nova tentativa manual após uma queda. Combos de presentes identificados são gravados no evento de encerramento do combo. Quantidades ausentes são mantidas em branco.
+- O TikTok pode agrupar ou omitir curtidas. O sistema guarda o incremento recebido, quando informado. Os eventos registrados não permitem medir tempo de permanência individual com confiabilidade.
+
+## Organização
+
+- `src/` — painel React, componentes locais no padrão shadcn/ui e Tailwind CSS.
+- `server/` — servidor Node.js, Socket.IO, conector TikTok e simulador.
+- `shared/` — tipos de status e eventos compartilhados.
+- `prisma/` — esquema e migração SQLite.
+
+A interface de histórico, rankings e personalização adicional dos alertas ficam para etapas posteriores.

@@ -1,0 +1,34 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../server/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model LiveSession {
+  id        String    @id @default(cuid())
+  roomId    String
+  account   String
+  startedAt DateTime  @default(now())
+  endedAt   DateTime?
+  events    LiveEvent[]
+}
+
+model LiveEvent {
+  id            String      @id @default(cuid())
+  sessionId     String
+  session       LiveSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  platformId    String?
+  type          String
+  user          String
+  userId        String?
+  message       String
+  quantity      Int?
+  diamonds      Int?
+  receivedAt    DateTime    @default(now())
+
+  @@unique([sessionId, platformId, type])
+  @@index([sessionId, receivedAt])
+}

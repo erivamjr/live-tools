@@ -1,0 +1,177 @@
+import express from "express";
+import { spawn } from "node:child_process";
+import { createServer } from "node:http";
+import { fileURLToPath } from "node:url";
+import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
+import { Prisma, PrismaClient } from "./generated/prisma/client";
+import { Server } from "socket.io";
+import { ControlEvent, TikTokLiveConnection, WebcastEvent } from "tiktok-live-connector";
+import { ACCOUNT, eventTypes, type Activity, type ConnectionStatus, type Dashboard, type EventType } from "../shared/live";
+import { normalize, simulate } from "./events";
+import { addWindowsSpeech } from "./windows-speech";
+
+const db = new PrismaClient({
+  adapter: new PrismaBetterSqlite3({ url: fileURLToPath(new URL("../prisma/live-tools.db", import.meta.url)) }),
+});
+const app = express();
+const server = createServer(app);
+const origins = new Set(["http://127.0.0.1:5173", "http://127.0.0.1:4173"]);
+const io = new Server(server, {
+  allowRequest: (request, done) => done(null, !request.headers.origin || origins.has(request.headers.origin)),
+});
+
+const initialStatus: ConnectionStatus = { state: "idle", detail: "Conecte-se quando sua transmissão estiver no ar." };
+const dashboard: Dashboard = { status: initialStatus, activity: [], counts: { tiktok: 0, simulator: 0 }, activeSince: null };
+type LiveRun = {
+  connector: TikTokLiveConnection;
+  sessionId?: string;
+  pending: Promise<void>;
+  closing: boolean;
+};
+let active: LiveRun | undefined;
+let shuttingDown = false;
+
+function status(state: ConnectionStatus["state"], detail: string) {
+  dashboard.status = { state, detail };
+  io.emit("dashboard", dashboard);
+}
+
+function publish(activity: Activity) {
+  dashboard.activity = [activity, ...dashboard.activity].slice(0, 40);
+  dashboard.counts[activity.source] += 1;
+  io.emit("activity", { activity, counts: dashboard.counts });
+}
+
+function close(run: LiveRun, next: ConnectionStatus) {
+  if (run.closing) return run.pending;
+  run.closing = true;
+  run.pending = run.pending.then(async () => {
+    try {
+      await run.connector.disconnect();
+    } catch {
+      console.error("O conector não confirmou o encerramento.");
+    }
+    try {
+      if (run.sessionId) {
+        await db.liveSession.update({ where: { id: run.sessionId }, data: { endedAt: new Date() } });
+      }
+    } catch {
+      next = { state: "error", detail: "Falha ao registrar o encerramento no SQLite." };
+    } finally {
+      active = undefined;
+      dashboard.activeSince = null;
+      status(next.state, next.detail);
+    }
+  });
+  return run.pending;
+}
+
+function capture(run: LiveRun, type: EventType, payload: unknown) {
+  if (run.closing || !payload || typeof payload !== "object") return;
+  const event = normalize(type, payload as Record<string, unknown>);
+  if (!event) return;
+  run.pending = run.pending.then(async () => {
+    if (!run.sessionId) return;
+    const saved = await db.liveEvent.create({ data: { ...event, sessionId: run.sessionId } });
+    publish({
+      id: saved.id, type, user: saved.user, message: saved.message,
+      receivedAt: saved.receivedAt.toISOString(), source: "tiktok",
+    });
+  }).catch((error: unknown) => {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") return;
+    console.error("Falha ao gravar evento no SQLite.");
+    if (!run.closing) void close(run, { state: "error", detail: "Falha ao gravar eventos no SQLite. Verifique o banco e tente novamente." });
+  });
+}
+
+function connect() {
+  const connector = new TikTokLiveConnection(ACCOUNT, { processInitialData: false, authenticateWs: false, useMobile: false });
+  const run: LiveRun = { connector, pending: Promise.resolve(), closing: false };
+  active = run;
+  status("connecting", "Buscando a transmissão pública no TikTok…");
+  connector.on(WebcastEvent.CHAT, (data) => capture(run, "chat", data));
+  connector.on(WebcastEvent.GIFT, (data) => capture(run, "gift", data));
+  connector.on(WebcastEvent.LIKE, (data) => capture(run, "like", data));
+  connector.on(WebcastEvent.FOLLOW, (data) => capture(run, "follow", data));
+  connector.on(WebcastEvent.SHARE, (data) => capture(run, "share", data));
+  connector.on(WebcastEvent.STREAM_END, () => {
+    void close(run, { state: "offline", detail: "A transmissão terminou." });
+  });
+  connector.on(ControlEvent.DISCONNECTED, () => {
+    void close(run, { state: "offline", detail: "A conexão caiu. Clique em conectar para tentar novamente." });
+  });
+  connector.on(ControlEvent.ERROR, () => {
+    if (dashboard.status.state === "live" && !run.closing) {
+      void close(run, { state: "error", detail: "O conector reportou uma falha. Tente conectar novamente." });
+    }
+  });
+  run.pending = Promise.resolve().then(async () => {
+    const state = await connector.connect();
+    if (run.closing) return;
+    const session = await db.liveSession.create({ data: { account: ACCOUNT, roomId: state.roomId } });
+    run.sessionId = session.id;
+    if (run.closing) return;
+    dashboard.activeSince = session.startedAt.toISOString();
+    status("live", "Recebendo eventos da transmissão pública.");
+  }).catch((error: unknown) => {
+    const offline = error instanceof Error && error.constructor.name === "UserOfflineError";
+    console.error("Falha ao conectar:", error instanceof Error ? error.constructor.name : "erro desconhecido");
+    void close(run, offline
+      ? { state: "offline", detail: "A conta está fora do ar. Inicie sua live e tente novamente." }
+      : { state: "error", detail: "Não foi possível conectar. Verifique a rede e a disponibilidade da live e do serviço de assinatura." });
+  });
+}
+
+app.disable("x-powered-by");
+app.use((req, res, next) => {
+  const host = req.headers.host ?? "";
+  if (!/^(127\.0\.0\.1|localhost)(:4173|:5173)?$/.test(host)) {
+    res.sendStatus(403);
+    return;
+  }
+  if (req.method === "POST" && (!req.headers.origin || !origins.has(req.headers.origin))) {
+    res.sendStatus(403);
+    return;
+  }
+  next();
+});
+app.use(express.json({ limit: "8kb" }));
+addWindowsSpeech(app);
+app.get("/api/dashboard", (_req, res) => res.json(dashboard));
+app.post("/api/connect", (_req, res) => {
+  if (active || shuttingDown) return res.status(409).json({ error: "Já existe uma conexão em andamento." });
+  connect();
+  res.sendStatus(202);
+});
+app.post("/api/disconnect", (_req, res) => {
+  if (active) void close(active, initialStatus);
+  res.sendStatus(202);
+});
+app.post("/api/simulate", (req, res) => {
+  const type: EventType = req.body?.type;
+  if (!eventTypes.includes(type)) return res.status(400).json({ error: "Selecione um tipo de evento válido." });
+  publish(simulate(type));
+  res.sendStatus(202);
+});
+app.use(express.static(fileURLToPath(new URL("../dist", import.meta.url))));
+io.on("connection", (socket) => socket.emit("dashboard", dashboard));
+
+await db.$connect();
+server.listen(4173, "127.0.0.1", () => {
+  const url = "http://127.0.0.1:4173";
+  console.log(`Painel ERLMatador em ${url}`);
+  if (process.platform === "win32" && process.argv.includes("--open")) {
+    const browser = spawn("cmd.exe", ["/d", "/c", "start", "", url], { windowsHide: true, stdio: "ignore" });
+    browser.on("error", () => console.log(`Abra ${url} no navegador.`));
+  }
+});
+
+async function shutdown() {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  if (active) await close(active, initialStatus);
+  io.close();
+  await db.$disconnect();
+}
+process.on("SIGINT", () => void shutdown());
+process.on("SIGTERM", () => void shutdown());
