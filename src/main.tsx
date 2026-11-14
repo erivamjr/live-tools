@@ -7,7 +7,7 @@ import { SectionMenu } from "@/components/section-menu";
 import { ACCOUNT, eventLabels, eventTypes, type Activity, type Dashboard } from "../shared/live";
 import { ChatSpeechPanel } from "./tts/chat-speech-panel";
 import { useChatSpeech } from "./tts/use-chat-speech";
-import { AlertDisplay, AlertsPanel, LiveOverlay, OverlayPanel, useAlerts } from "./alerts";
+import { AlertDisplay, AlertsPanel, LiveOverlay, OverlayPanel, useAlerts, useAlertSound } from "./alerts";
 import { GiftRanking } from "./gift-ranking";
 import { AudienceRanking } from "./audience-ranking";
 import "./styles.css";
@@ -34,6 +34,7 @@ function App() {
   const reader = useChatSpeech();
   const { enqueue } = reader;
   const alerts = useAlerts();
+  useAlertSound(alerts.current);
   const { enqueueAlert } = alerts;
 
   useEffect(() => {

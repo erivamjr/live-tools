@@ -121,7 +121,12 @@ h1 { font-size: clamp(32px, 5vw, 50px); font-weight: 750; letter-spacing: -.05em
 .live-alert small { color: var(--accent); font-weight: 700; }
 .live-alert p { color: #e0d4ee; font-size: 13px; }
 @keyframes alert-in { from { opacity: 0; transform: translateY(12px) scale(.94); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .live-alert { animation: none; } }
+.live-alert[data-animation=suave] { animation-name: alert-fade; }
+.live-alert[data-animation=pulso] { animation: alert-pulse 380ms ease-out both; }
+.live-alert[data-animation=nenhuma] { animation: none; }
+@keyframes alert-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes alert-pulse { 0% { opacity: 0; transform: scale(.86); } 65% { opacity: 1; transform: scale(1.04); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .live-alert[data-animation] { animation: none; } }
 @media (max-width: 580px) {
   .shell { width: calc(100% - 28px); }
   .connection { flex-wrap: wrap; }

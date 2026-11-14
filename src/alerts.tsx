@@ -2,17 +2,30 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Gift, Heart, Share2, UserPlus } from "lucide-react";
 import { io } from "socket.io-client";
 import { Button } from "@/components/ui/button";
+import { SectionMenu } from "@/components/section-menu";
 import { eventLabels, type Activity, type EventType } from "../shared/live";
 
 type AlertType = Exclude<EventType, "chat">;
 const icons = { gift: Gift, follow: UserPlus, like: Heart, share: Share2 };
 const types = Object.keys(icons) as AlertType[];
 const storageKey = "erlmatador-alerts-v1";
-const defaultRule = { enabled: true, seconds: 3 };
+const animations = { entrada: "Deslizar", suave: "Aparecer", pulso: "Pulso", nenhuma: "Sem animação" };
+const tones = { nenhum: "Sem som", curto: "Toque curto", duplo: "Toque duplo" };
+const defaultRule = { enabled: true, seconds: 3, animation: "entrada" as keyof typeof animations,
+  message: "{mensagem}", tone: "nenhum" as keyof typeof tones, volume: 50 };
 type Rule = typeof defaultRule;
-type Alert = { event: Activity; type: AlertType; seconds: number };
+type Alert = { event: Activity; type: AlertType; rule: Rule };
 
 type Rules = Record<AlertType, Rule>;
+
+function appearance(animation: unknown, message: unknown, tone: unknown, volume: unknown) {
+  return {
+    animation: typeof animation === "string" && Object.hasOwn(animations, animation) ? animation as Rule["animation"] : defaultRule.animation,
+    message: typeof message === "string" && message.trim() ? message.slice(0, 120) : defaultRule.message,
+    tone: typeof tone === "string" && Object.hasOwn(tones, tone) ? tone as Rule["tone"] : defaultRule.tone,
+    volume: typeof volume === "number" && Number.isInteger(volume) && volume >= 0 && volume <= 100 ? volume : defaultRule.volume,
+  };
+}
 
 function loadRules(): Rules {
   let saved;
@@ -20,6 +33,7 @@ function loadRules(): Rules {
   return Object.fromEntries(types.map((type) => {
     const rule = saved?.[type];
     return [type, {
+      ...appearance(rule?.animation, rule?.message, rule?.tone, rule?.volume),
       enabled: rule?.enabled !== false,
       seconds: typeof rule?.seconds === "number" && rule.seconds >= 2 && rule.seconds <= 6 ? rule.seconds : defaultRule.seconds,
     }];
@@ -33,7 +47,7 @@ export function useAlerts(initialRules = loadRules) {
   const current = queue[0];
   useEffect(() => {
     if (!current) return;
-    const timer = window.setTimeout(() => setQueue((items) => items.slice(1)), current.seconds * 1000);
+    const timer = window.setTimeout(() => setQueue((items) => items[0] === current ? items.slice(1) : items), current.rule.seconds * 1000);
     return () => window.clearTimeout(timer);
   }, [current]);
 
@@ -41,7 +55,7 @@ export function useAlerts(initialRules = loadRules) {
     if (event.type === "chat") return;
     const rule = activeRules.current[event.type];
     if (!rule.enabled) return;
-    const alert = { event, type: event.type, seconds: rule.seconds };
+    const alert = { event, type: event.type, rule };
     setQueue((items) => {
       if (items.length < 8) return [...items, alert];
       if (alert.type === "like") return items;
@@ -63,25 +77,88 @@ export function useAlerts(initialRules = loadRules) {
   return { rules, current, update, enqueueAlert };
 }
 
+let audio: AudioContext | undefined;
+async function enableAudio() {
+  if (!window.AudioContext) return false;
+  try {
+    audio ??= new AudioContext();
+    await audio.resume();
+    return audio.state === "running";
+  } catch { return false; }
+}
+
+function playTone(rule: Rule) {
+  if (!audio || audio.state !== "running" || rule.tone === "nenhum" || !rule.volume) return;
+  const start = audio.currentTime;
+  const frequencies = rule.tone === "duplo" ? [523, 784] : [659];
+  frequencies.forEach((frequency, index) => {
+    const at = start + index * 0.12;
+    const oscillator = audio!.createOscillator();
+    const gain = audio!.createGain();
+    oscillator.frequency.value = frequency;
+    gain.gain.setValueAtTime(0, at);
+    gain.gain.linearRampToValueAtTime(rule.volume / 500, at + 0.02);
+    gain.gain.linearRampToValueAtTime(0, at + 0.16);
+    oscillator.connect(gain).connect(audio!.destination);
+    oscillator.start(at);
+    oscillator.stop(at + 0.17);
+    oscillator.onended = () => { oscillator.disconnect(); gain.disconnect(); };
+  });
+}
+
+const settingsSections = { animation: "Animação", message: "Mensagens", audio: "Áudio" };
+
 export function AlertsPanel({ rules, update, canTest, test }: {
   rules: ReturnType<typeof loadRules>;
   update: (type: AlertType, rule: Rule) => void;
   canTest: boolean;
   test: (type: AlertType) => void;
 }) {
+  const [section, setSection] = useState<keyof typeof settingsSections>("animation");
+  const [audioStatus, setAudioStatus] = useState("");
   return <section className="surface panel" aria-labelledby="alerts-title">
-    <div className="panel-heading"><div><h2 id="alerts-title">Alertas da live</h2><p>Escolha quais eventos aparecem no painel e por quanto tempo.</p></div></div>
+    <div className="panel-heading"><div><h2 id="alerts-title">Alertas da live</h2></div></div>
+    <SectionMenu label="Configurações dos alertas" sections={settingsSections} selected={section} onSelect={setSection} />
+    {section === "message" && <p className="speech-note">Use {"{nome}"} para o espectador e {"{mensagem}"} para a descrição do evento.</p>}
+    {section === "audio" && <div className="speech-actions">
+      <Button variant="outline" onClick={async () => setAudioStatus(await enableAudio() ? "Som habilitado no painel." : "Não foi possível habilitar o som.")}>Habilitar som no painel</Button>
+      <p className="speech-note" role="status">{audioStatus}</p>
+    </div>}
     <div className="alert-rules">
       {types.map((type) => {
         const Icon = icons[type];
         const rule = rules[type];
         return <fieldset className="alert-rule" key={type}>
           <legend><span className="event-icon" data-type={type}><Icon size={17} /></span>{eventLabels[type]}</legend>
+          {section === "animation" && <>
           <label><input type="checkbox" checked={rule.enabled} onChange={(e) => update(type, { ...rule, enabled: e.target.checked })} /> Exibir alerta</label>
+          <label className="speech-field">Animação
+            <select value={rule.animation} onChange={(e) => update(type, { ...rule, animation: e.target.value as Rule["animation"] })}>
+              {Object.entries(animations).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+            </select>
+          </label>
           <label>Duração · {rule.seconds} s
             <input type="range" min={2} max={6} value={rule.seconds} onChange={(e) => update(type, { ...rule, seconds: e.target.valueAsNumber })} />
           </label>
-          <Button variant="outline" disabled={!canTest || !rule.enabled} onClick={() => test(type)}>Testar alerta</Button>
+          </>}
+          {section === "message" && <label className="speech-field">Texto do alerta
+            <input value={rule.message} maxLength={120} placeholder={defaultRule.message}
+              onChange={(e) => update(type, { ...rule, message: e.target.value })} />
+          </label>}
+          {section === "audio" && <>
+            <label className="speech-field">Som
+              <select value={rule.tone} onChange={(e) => update(type, { ...rule, tone: e.target.value as Rule["tone"] })}>
+                {Object.entries(tones).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+              </select>
+            </label>
+            <label>Volume · {rule.volume}%
+              <input type="range" min={0} max={100} value={rule.volume} onChange={(e) => update(type, { ...rule, volume: e.target.valueAsNumber })} />
+            </label>
+          </>}
+          <Button variant="outline" disabled={!canTest || !rule.enabled} onClick={() => {
+            if (section === "audio") void enableAudio();
+            test(type);
+          }}>Testar alerta</Button>
         </fieldset>;
       })}
     </div>
@@ -101,6 +178,12 @@ export function OverlayPanel({ rules, canTest, test }: {
   for (const type of types) {
     const rule = rules[type];
     if (!rule.enabled || rule.seconds !== defaultRule.seconds) url.searchParams.set(type, String(rule.enabled ? rule.seconds : 0));
+    if (rule.animation !== defaultRule.animation) url.searchParams.set(`${type}-animation`, rule.animation);
+    if (rule.message.trim() && rule.message !== defaultRule.message) url.searchParams.set(`${type}-message`, rule.message);
+    if (rule.tone !== "nenhum") {
+      url.searchParams.set(`${type}-tone`, rule.tone);
+      url.searchParams.set(`${type}-volume`, String(rule.volume));
+    }
   }
   async function copy() {
     try {
@@ -127,11 +210,11 @@ export function OverlayPanel({ rules, canTest, test }: {
         <Button onClick={() => void copy()}>Copiar URL</Button>
         <a className="overlay-preview" href={url.href} target="_blank" rel="noreferrer">Abrir overlay</a>
       </div>
-      <p className="speech-note">Em <strong>Alertas</strong>, escolha os tipos e a duração. Se mudar essas opções ou a posição, atualize a URL no LIVE Studio.</p>
+      <p className="speech-note">Ao mudar os alertas ou a posição, atualize a URL no LIVE Studio. A reprodução automática depende da fonte aceitar áudio.</p>
       <p className="speech-note" role="status">{copied === url.href ? "URL copiada." : copied === "manual" ? "Selecione e copie a URL acima." : ""}</p>
     </div>
     <h3 className="overlay-preview-title">Prévia da fonte</h3>
-    <iframe className="overlay-frame" title="Prévia do overlay transparente" src={url.href} />
+    <iframe className="overlay-frame" title="Prévia do overlay transparente" src={url.href + "&silencioso=1"} />
     <div className="speech-actions">
       {types.map((type) => <Button key={type} variant="outline" disabled={!canTest || !rules[type].enabled}
         onClick={() => test(type)}>{eventLabels[type]}</Button>)}
@@ -147,6 +230,8 @@ function overlayRules(): Rules {
     const raw = params.get(giftOnly ? "duracao" : type);
     const seconds = Number(raw);
     return [type, {
+      ...appearance(params.get(`${type}-animation`), params.get(`${type}-message`), params.get(`${type}-tone`),
+        params.has(`${type}-volume`) ? Number(params.get(`${type}-volume`)) : undefined),
       enabled: giftOnly ? type === "gift" : raw !== "0",
       seconds: Number.isInteger(seconds) && seconds >= 2 && seconds <= 6 ? seconds : defaultRule.seconds,
     }];
@@ -155,6 +240,13 @@ function overlayRules(): Rules {
 
 export function LiveOverlay() {
   const { current, enqueueAlert } = useAlerts(overlayRules);
+  const silent = new URLSearchParams(window.location.search).get("silencioso") === "1";
+  useEffect(() => {
+    if (!current || silent || current.rule.tone === "nenhum") return;
+    let active = true;
+    void enableAudio().then((ready) => { if (active && ready) playTone(current.rule); });
+    return () => { active = false; };
+  }, [current, silent]);
   useEffect(() => {
     const socket = io();
     socket.on("activity", ({ activity }: { activity: Activity }) => enqueueAlert(activity));
@@ -166,10 +258,15 @@ export function LiveOverlay() {
 export function AlertDisplay({ alert }: { alert?: Alert }) {
   const Icon = alert && icons[alert.type];
   return <div className="alert-display" role="status">
-    {alert && Icon && <div className="live-alert" data-type={alert.type} key={alert.event.id}>
+    {alert && Icon && <div className="live-alert" data-type={alert.type} data-animation={alert.rule.animation} key={alert.event.id}>
       <span className="live-alert-icon"><Icon size={26} aria-hidden="true" /></span>
       <div><small>{eventLabels[alert.type]}{alert.event.source === "simulator" ? " · Teste" : ""}</small>
-      <strong>{alert.event.user}</strong><p>{alert.event.message}</p></div>
+      <strong>{alert.event.user}</strong><p>{(alert.rule.message.trim() || defaultRule.message)
+        .replace(/\{(nome|mensagem)\}/g, (_token, field) => field === "nome" ? alert.event.user : alert.event.message)}</p></div>
     </div>}
   </div>;
+}
+
+export function useAlertSound(alert?: Alert) {
+  useEffect(() => { if (alert) playTone(alert.rule); }, [alert]);
 }
