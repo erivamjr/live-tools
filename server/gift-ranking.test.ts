@@ -8,8 +8,10 @@ import { getGiftRanking } from "./gift-ranking";
 test("soma presentes capturados, respeita períodos de Brasília e alterna a classificação", async () => {
   const db = new PrismaClient({ adapter: new PrismaBetterSqlite3({ url: ":memory:" }) });
   try {
-    const migration = readFileSync(new URL("../prisma/migrations/20261114000000_initial/migration.sql", import.meta.url), "utf8");
-    for (const sql of migration.split(";").map((part) => part.trim()).filter(Boolean)) await db.$executeRawUnsafe(sql);
+    for (const name of ["20261114000000_initial", "20261114010000_manual_gifts"]) {
+      const migration = readFileSync(new URL(`../prisma/migrations/${name}/migration.sql`, import.meta.url), "utf8");
+      for (const sql of migration.split(";").map((part) => part.trim()).filter(Boolean)) await db.$executeRawUnsafe(sql);
+    }
     const { id: sessionId } = await db.liveSession.create({ data: { account: "erlmatador", roomId: "1" } });
     const gift = { sessionId, type: "gift", user: "Ana", userId: "1", message: "Presente" };
     await db.liveEvent.createMany({ data: [
@@ -30,6 +32,14 @@ test("soma presentes capturados, respeita períodos de Brasília e alterna a cla
     for (const [period, diamonds] of [["month", 170], ["year", 370], ["all", 770]] as const) {
       assert.equal((await getGiftRanking(db, period, "diamonds", now))[0].diamonds, diamonds);
     }
+    const manual = await db.manualGift.create({ data: { user: "@Ana", quantity: 3, diamonds: 10, occurredOn: "2026-11-14" } });
+    await db.manualGift.create({ data: { user: "Outra pessoa", quantity: 9, occurredOn: "2026-11-15" } });
+    const dates: [string, string] = ["2026-11-14", "2026-11-14"];
+    const ranking = () => getGiftRanking(db, "custom", "diamonds", now, dates);
+    assert.deepEqual((await ranking())[0], { key: "id:1", user: "Ana GG", gifts: 6, diamonds: 80 });
+    assert.equal((await ranking()).length, 2);
+    await db.manualGift.delete({ where: { id: manual.id } });
+    assert.equal((await ranking())[0].diamonds, 70);
   } finally {
     await db.$disconnect();
   }

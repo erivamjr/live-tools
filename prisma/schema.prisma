@@ -32,3 +32,13 @@ model LiveEvent {
   @@unique([sessionId, platformId, type])
   @@index([sessionId, receivedAt])
 }
+
+model ManualGift {
+  id         String @id @default(cuid())
+  user       String
+  quantity   Int
+  diamonds   Int?
+  occurredOn String
+
+  @@index([occurredOn, id])
+}

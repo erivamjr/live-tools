@@ -15,7 +15,7 @@ function midnight(year: number, month: number, day: number) {
   return new Date(utc - minutes * 60000).toISOString();
 }
 
-export function rankingRange(period: Exclude<RankingPeriod, "all">, now: Date) {
+export function rankingRange(period: Exclude<RankingPeriod, "all" | "custom">, now: Date) {
   const parts = Object.fromEntries(calendar.formatToParts(now).map(({ type, value }) => [type, value]));
   const year = Number(parts.year);
   const month = Number(parts.month) - 1;
@@ -25,18 +25,37 @@ export function rankingRange(period: Exclude<RankingPeriod, "all">, now: Date) {
   return [midnight(year, 0, 1), midnight(year + 1, 0, 1)];
 }
 
-export async function getGiftRanking(db: PrismaClient, period: RankingPeriod, metric: RankingMetric, now = new Date()) {
-  const range = period === "all" ? null : rankingRange(period, now);
+export async function getGiftRanking(db: PrismaClient, period: RankingPeriod, metric: RankingMetric, now = new Date(), dates?: [string, string]) {
+  let range = period === "all" || period === "custom" ? null : rankingRange(period, now);
+  if (period === "custom") {
+    if (!dates) throw new Error("Dates required for custom ranking");
+    range = dates.map((date, index) => {
+      const [year, month, day] = date.split("-").map(Number);
+      return midnight(year, month - 1, day + index);
+    });
+  }
   const periodFilter = range ? Prisma.sql`AND julianday(e.receivedAt) >= julianday(${range[0]})
     AND julianday(e.receivedAt) < julianday(${range[1]})` : Prisma.empty;
   const ordering = metric === "diamonds" ? Prisma.sql`diamonds DESC, gifts DESC` : Prisma.sql`gifts DESC, diamonds DESC`;
+  const manualFilter = range ? Prisma.sql`WHERE m.occurredOn >= ${range[0].slice(0, 10)}
+    AND m.occurredOn < ${range[1].slice(0, 10)}` : Prisma.empty;
   const rows = await db.$queryRaw<Array<Omit<GiftRank, "diamonds" | "gifts"> & { diamonds: bigint | null; gifts: bigint | null }>>`
-    WITH captured AS (
+    WITH known_users AS (
+      SELECT lower(ltrim(e.user, '@')) AS handle, MIN(e.userId) AS userId
+      FROM LiveEvent e JOIN LiveSession s ON s.id = e.sessionId
+      WHERE s.account = ${ACCOUNT} AND e.userId NOT IN ('', '0')
+      GROUP BY handle HAVING COUNT(DISTINCT e.userId) = 1
+    ), captured AS (
       SELECT e.id, e.user, e.receivedAt, e.quantity, e.diamonds,
         CASE WHEN e.userId IS NOT NULL AND e.userId NOT IN ('', '0') THEN 'id:' || e.userId
-          ELSE 'name:' || lower(e.user) END AS key
+          ELSE 'name:' || lower(ltrim(e.user, '@')) END AS key
       FROM LiveEvent e JOIN LiveSession s ON s.id = e.sessionId
       WHERE e.type = 'gift' AND s.account = ${ACCOUNT} ${periodFilter}
+      UNION ALL
+      SELECT m.id, m.user, m.occurredOn, m.quantity, m.diamonds,
+        COALESCE('id:' || u.userId, 'name:' || lower(ltrim(m.user, '@')))
+      FROM ManualGift m LEFT JOIN known_users u ON u.handle = lower(ltrim(m.user, '@'))
+      ${manualFilter}
     ), ranked AS (
       SELECT *, ROW_NUMBER() OVER (PARTITION BY key ORDER BY receivedAt DESC, id DESC) AS recent,
         SUM(diamonds) OVER (PARTITION BY key) AS totalDiamonds,

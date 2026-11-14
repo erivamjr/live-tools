@@ -45,7 +45,9 @@ No menu **Alertas**, ative ou desative presentes, seguidores, curtidas e compart
 
 ## Ranking de presentes
 
-Abra **Ranking de presentes** para consultar hoje, este mês, este ano ou todo o histórico capturado. Ordene por diamantes ou quantidade de presentes. Os períodos seguem o horário de Brasília. Os totais usam apenas valores recebidos do TikTok. Presentes simulados ficam fora do ranking.
+Abra **Ranking de presentes** para consultar hoje, este mês, este ano ou todo o histórico. Ordene por diamantes ou quantidade de presentes. Os períodos seguem o horário de Brasília. Presentes simulados ficam fora do ranking.
+
+Escolha **Personalizado** para informar data inicial e final, ambas incluídas. Em **Lançamentos manuais**, registre espectador, data, quantidade e, se souber, diamantes. Os lançamentos entram nos totais e podem ser removidos pela própria lista. Ao atualizar uma instalação existente, rode `npm.cmd run setup` antes de iniciar o servidor para aplicar a migração.
 
 ## Dados locais
 

@@ -10,7 +10,7 @@ import { ACCOUNT, eventTypes, type Activity, type ConnectionStatus, type Dashboa
 import { normalize, simulate } from "./events";
 import { addWindowsSpeech } from "./windows-speech";
 import { getGiftRanking } from "./gift-ranking";
-import { rankingMetrics, rankingPeriods, type RankingMetric, type RankingPeriod } from "../shared/ranking";
+import { rankingMetrics, rankingPeriods, validDate, type RankingMetric, type RankingPeriod } from "../shared/ranking";
 
 const db = new PrismaClient({
   adapter: new PrismaBetterSqlite3({ url: fileURLToPath(new URL("../prisma/live-tools.db", import.meta.url)) }),
@@ -141,16 +141,39 @@ app.use(express.json({ limit: "8kb" }));
 addWindowsSpeech(app);
 app.get("/api/dashboard", (_req, res) => res.json(dashboard));
 app.get("/api/rankings/gifts", async (req, res) => {
-  const { period = "day", metric = "diamonds" } = req.query;
+  const { period = "day", metric = "diamonds", start, end } = req.query;
   if (typeof period !== "string" || !Object.hasOwn(rankingPeriods, period) ||
       typeof metric !== "string" || !Object.hasOwn(rankingMetrics, metric)) {
     return res.status(400).json({ error: "Período ou classificação inválidos." });
   }
+  const dates: [string, string] | undefined = validDate(start) && validDate(end) && start <= end ? [start, end] : undefined;
+  if (period === "custom" && !dates) return res.status(400).json({ error: "Informe um intervalo de datas válido." });
   try {
-    res.json(await getGiftRanking(db, period as RankingPeriod, metric as RankingMetric));
+    res.json(await getGiftRanking(db, period as RankingPeriod, metric as RankingMetric, new Date(), dates));
   } catch {
     res.status(500).json({ error: "Não foi possível consultar o ranking no SQLite." });
   }
+});
+app.get("/api/manual-gifts", async (req, res) => {
+  const page = req.query.page === undefined ? 0 : Number(req.query.page);
+  if (!Number.isSafeInteger(page) || page < 0 || page > 1_000_000) return res.sendStatus(400);
+  const entries = await db.manualGift.findMany({ orderBy: [{ occurredOn: "desc" }, { id: "desc" }], skip: page * 20, take: 21 });
+  res.json({ entries: entries.slice(0, 20), hasMore: entries.length > 20 });
+});
+const validAmount = (value: unknown, min: number) =>
+  typeof value === "number" && Number.isInteger(value) && value >= min && value <= 2147483647;
+app.post("/api/manual-gifts", async (req, res) => {
+  const { user, quantity, diamonds = null, occurredOn } = req.body ?? {};
+  if (typeof user !== "string" || !user.trim().replace(/^@+/, "").trim() || user.trim().length > 80 ||
+      !validAmount(quantity, 1) || (diamonds !== null && !validAmount(diamonds, 0)) || !validDate(occurredOn)) {
+    return res.status(400).json({ error: "Confira o espectador, a data e os valores inteiros do lançamento." });
+  }
+  const entry = await db.manualGift.create({ data: { user: user.trim(), quantity, diamonds, occurredOn } });
+  res.status(201).json(entry);
+});
+app.post("/api/manual-gifts/:id/delete", async (req, res) => {
+  const deleted = await db.manualGift.deleteMany({ where: { id: req.params.id } });
+  res.sendStatus(deleted.count ? 204 : 404);
 });
 app.post("/api/connect", (_req, res) => {
   if (active || shuttingDown) return res.status(409).json({ error: "Já existe uma conexão em andamento." });
