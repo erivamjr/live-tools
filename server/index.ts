@@ -9,6 +9,8 @@ import { ControlEvent, TikTokLiveConnection, WebcastEvent } from "tiktok-live-co
 import { ACCOUNT, eventTypes, type Activity, type ConnectionStatus, type Dashboard, type EventType } from "../shared/live";
 import { normalize, simulate } from "./events";
 import { addWindowsSpeech } from "./windows-speech";
+import { getGiftRanking } from "./gift-ranking";
+import { rankingMetrics, rankingPeriods, type RankingMetric, type RankingPeriod } from "../shared/ranking";
 
 const db = new PrismaClient({
   adapter: new PrismaBetterSqlite3({ url: fileURLToPath(new URL("../prisma/live-tools.db", import.meta.url)) }),
@@ -138,6 +140,18 @@ app.use((req, res, next) => {
 app.use(express.json({ limit: "8kb" }));
 addWindowsSpeech(app);
 app.get("/api/dashboard", (_req, res) => res.json(dashboard));
+app.get("/api/rankings/gifts", async (req, res) => {
+  const { period = "day", metric = "diamonds" } = req.query;
+  if (typeof period !== "string" || !Object.hasOwn(rankingPeriods, period) ||
+      typeof metric !== "string" || !Object.hasOwn(rankingMetrics, metric)) {
+    return res.status(400).json({ error: "Período ou classificação inválidos." });
+  }
+  try {
+    res.json(await getGiftRanking(db, period as RankingPeriod, metric as RankingMetric));
+  } catch {
+    res.status(500).json({ error: "Não foi possível consultar o ranking no SQLite." });
+  }
+});
 app.post("/api/connect", (_req, res) => {
   if (active || shuttingDown) return res.status(409).json({ error: "Já existe uma conexão em andamento." });
   connect();

@@ -1,0 +1,52 @@
+import { Prisma, type PrismaClient } from "./generated/prisma/client";
+import { ACCOUNT } from "../shared/live";
+import type { GiftRank, RankingMetric, RankingPeriod } from "../shared/ranking";
+
+const calendar = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit",
+});
+const offset = new Intl.DateTimeFormat("en", { timeZone: "America/Sao_Paulo", timeZoneName: "longOffset" });
+
+function midnight(year: number, month: number, day: number) {
+  const utc = Date.UTC(year, month, day);
+  const zone = offset.formatToParts(new Date(utc + 12 * 3600000)).find((part) => part.type === "timeZoneName")?.value;
+  const parts = zone?.match(/^GMT([+-])(\d{2}):(\d{2})$/);
+  const minutes = parts ? (Number(parts[2]) * 60 + Number(parts[3])) * (parts[1] === "-" ? -1 : 1) : 0;
+  return new Date(utc - minutes * 60000).toISOString();
+}
+
+export function rankingRange(period: Exclude<RankingPeriod, "all">, now: Date) {
+  const parts = Object.fromEntries(calendar.formatToParts(now).map(({ type, value }) => [type, value]));
+  const year = Number(parts.year);
+  const month = Number(parts.month) - 1;
+  const day = Number(parts.day);
+  if (period === "day") return [midnight(year, month, day), midnight(year, month, day + 1)];
+  if (period === "month") return [midnight(year, month, 1), midnight(year, month + 1, 1)];
+  return [midnight(year, 0, 1), midnight(year + 1, 0, 1)];
+}
+
+export async function getGiftRanking(db: PrismaClient, period: RankingPeriod, metric: RankingMetric, now = new Date()) {
+  const range = period === "all" ? null : rankingRange(period, now);
+  const periodFilter = range ? Prisma.sql`AND julianday(e.receivedAt) >= julianday(${range[0]})
+    AND julianday(e.receivedAt) < julianday(${range[1]})` : Prisma.empty;
+  const ordering = metric === "diamonds" ? Prisma.sql`diamonds DESC, gifts DESC` : Prisma.sql`gifts DESC, diamonds DESC`;
+  const rows = await db.$queryRaw<Array<Omit<GiftRank, "diamonds" | "gifts"> & { diamonds: bigint | null; gifts: bigint | null }>>`
+    WITH captured AS (
+      SELECT e.id, e.user, e.receivedAt, e.quantity, e.diamonds,
+        CASE WHEN e.userId IS NOT NULL AND e.userId NOT IN ('', '0') THEN 'id:' || e.userId
+          ELSE 'name:' || lower(e.user) END AS key
+      FROM LiveEvent e JOIN LiveSession s ON s.id = e.sessionId
+      WHERE e.type = 'gift' AND s.account = ${ACCOUNT} ${periodFilter}
+    ), ranked AS (
+      SELECT *, ROW_NUMBER() OVER (PARTITION BY key ORDER BY receivedAt DESC, id DESC) AS recent,
+        SUM(diamonds) OVER (PARTITION BY key) AS totalDiamonds,
+        SUM(quantity) OVER (PARTITION BY key) AS totalGifts
+      FROM captured
+    )
+    SELECT key, user, totalDiamonds AS diamonds, totalGifts AS gifts FROM ranked WHERE recent = 1
+    ORDER BY ${ordering}, user COLLATE NOCASE, key LIMIT 100
+  `;
+  return rows.map(({ key, user, diamonds, gifts }): GiftRank => ({
+    key, user, diamonds: diamonds === null ? null : Number(diamonds), gifts: gifts === null ? null : Number(gifts),
+  }));
+}

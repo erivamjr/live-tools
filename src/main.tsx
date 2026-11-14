@@ -8,13 +8,14 @@ import { ACCOUNT, eventLabels, eventTypes, type Activity, type Dashboard } from 
 import { ChatSpeechPanel } from "./tts/chat-speech-panel";
 import { useChatSpeech } from "./tts/use-chat-speech";
 import { AlertDisplay, AlertsPanel, LiveOverlay, OverlayPanel, useAlerts } from "./alerts";
+import { GiftRanking } from "./gift-ranking";
 import "./styles.css";
 
 const icon = { chat: MessageCircle, gift: Gift, follow: UserPlus, like: Heart, share: Share2 };
 const statusLabel = { idle: "Desconectado", connecting: "Conectando", live: "Ao vivo", offline: "Fora do ar", error: "Falha na conexão" };
 const clock = new Intl.DateTimeFormat("pt-BR", { timeStyle: "medium" });
 const number = new Intl.NumberFormat("pt-BR");
-const sections = { connection: "Conexão", activity: "Atividade", speech: "Leitor do chat", alerts: "Alertas", overlay: "Overlay", simulator: "Simulador" };
+const sections = { connection: "Conexão", activity: "Atividade", speech: "Leitor do chat", alerts: "Alertas", overlay: "Overlay", ranking: "Ranking de presentes", simulator: "Simulador" };
 const initial: Dashboard = {
   status: { state: "idle", detail: "Aguardando o servidor local…" },
   activity: [], counts: { tiktok: 0, simulator: 0 }, activeSince: null,
@@ -27,6 +28,7 @@ function App() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [preview, setPreview] = useState<Activity>();
+  const [giftRevision, setGiftRevision] = useState(0);
   const reader = useChatSpeech();
   const { enqueue } = reader;
   const alerts = useAlerts();
@@ -34,7 +36,7 @@ function App() {
 
   useEffect(() => {
     const socket = io();
-    socket.on("connect", () => setOnline(true));
+    socket.on("connect", () => { setOnline(true); setGiftRevision((revision) => revision + 1); });
     socket.on("disconnect", () => setOnline(false));
     socket.on("dashboard", (data: Dashboard) => setDashboard(data));
     socket.on("activity", ({ activity, counts }: { activity: Activity; counts: Dashboard["counts"] }) => {
@@ -42,6 +44,7 @@ function App() {
       if (activity.source === "simulator" && activity.type === "chat") setPreview(activity);
       enqueue(activity);
       enqueueAlert(activity);
+      if (activity.type === "gift" && activity.source === "tiktok") setGiftRevision((revision) => revision + 1);
     });
     return () => { socket.disconnect(); };
   }, [enqueue, enqueueAlert]);
@@ -147,6 +150,7 @@ function App() {
           test={(type) => void command("simulate", type)} />}
         {section === "overlay" && <OverlayPanel rules={alerts.rules} canTest={online && !pending}
           test={(type) => void command("simulate", type)} />}
+        {section === "ranking" && <GiftRanking revision={giftRevision} />}
       </main>
       {section !== "overlay" && <AlertDisplay alert={alerts.current} />}
     </>

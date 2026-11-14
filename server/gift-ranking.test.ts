@@ -1,0 +1,36 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
+import { PrismaClient } from "./generated/prisma/client";
+import { getGiftRanking } from "./gift-ranking";
+
+test("soma presentes capturados, respeita períodos de Brasília e alterna a classificação", async () => {
+  const db = new PrismaClient({ adapter: new PrismaBetterSqlite3({ url: ":memory:" }) });
+  try {
+    const migration = readFileSync(new URL("../prisma/migrations/20261114000000_initial/migration.sql", import.meta.url), "utf8");
+    for (const sql of migration.split(";").map((part) => part.trim()).filter(Boolean)) await db.$executeRawUnsafe(sql);
+    const { id: sessionId } = await db.liveSession.create({ data: { account: "erlmatador", roomId: "1" } });
+    const gift = { sessionId, type: "gift", user: "Ana", userId: "1", message: "Presente" };
+    await db.liveEvent.createMany({ data: [
+      { ...gift, receivedAt: new Date("2026-11-14T02:59:59Z"), quantity: 1, diamonds: 100 },
+      { ...gift, receivedAt: new Date("2026-11-14T03:00:00Z"), quantity: 2, diamonds: 50 },
+      { ...gift, receivedAt: new Date("2026-11-14T04:00:00Z"), user: "Ana GG", quantity: 1, diamonds: 20 },
+      { ...gift, receivedAt: new Date("2026-11-14T04:00:00Z"), user: "Bia", userId: "2", quantity: 8 },
+      { ...gift, receivedAt: new Date("2026-10-01T04:00:00Z"), quantity: 1, diamonds: 200 },
+      { ...gift, receivedAt: new Date("2025-11-01T04:00:00Z"), quantity: 1, diamonds: 400 },
+      { ...gift, receivedAt: new Date("2026-11-14T04:00:00Z"), type: "like", quantity: 99 },
+    ] });
+    const now = new Date("2026-11-14T12:00:00Z");
+    assert.deepEqual(await getGiftRanking(db, "day", "diamonds", now), [
+      { key: "id:1", user: "Ana GG", gifts: 3, diamonds: 70 },
+      { key: "id:2", user: "Bia", gifts: 8, diamonds: null },
+    ]);
+    assert.equal((await getGiftRanking(db, "day", "gifts", now))[0].user, "Bia");
+    for (const [period, diamonds] of [["month", 170], ["year", 370], ["all", 770]] as const) {
+      assert.equal((await getGiftRanking(db, period, "diamonds", now))[0].diamonds, diamonds);
+    }
+  } finally {
+    await db.$disconnect();
+  }
+});

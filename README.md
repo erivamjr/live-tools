@@ -43,6 +43,10 @@ Em **Overlay**, escolha a posição, copie a URL e cole na fonte **Link** do LIV
 
 No menu **Alertas**, ative ou desative presentes, seguidores, curtidas e compartilhamentos e ajuste a duração de cada tipo. **Testar alerta** usa o simulador e funciona sem live. Os alertas dos eventos reais aparecem no canto inferior direito em qualquer menu. A fila exibe um alerta por vez e prioriza os outros eventos quando há muitas curtidas. As preferências ficam salvas no navegador.
 
+## Ranking de presentes
+
+Abra **Ranking de presentes** para consultar hoje, este mês, este ano ou todo o histórico capturado. Ordene por diamantes ou quantidade de presentes. Os períodos seguem o horário de Brasília. Os totais usam apenas valores recebidos do TikTok. Presentes simulados ficam fora do ranking.
+
 ## Dados locais
 
 O comando `setup` gera o Prisma Client e aplica a migração versionada em `prisma/live-tools.db`. O SQLite registra sessões de captura e eventos reais. Eventos simulados, os contadores do painel e as 40 entradas recentes ficam em memória. O horário exibido na sessão é o início da captura local. Uma interrupção abrupta do processo pode deixar o horário de encerramento em branco. Os dados incluem nomes de usuário e mensagens públicas recebidas durante a captura.
@@ -61,4 +65,4 @@ O comando `setup` gera o Prisma Client e aplica a migração versionada em `pris
 - `shared/` — tipos de status e eventos compartilhados.
 - `prisma/` — esquema e migração SQLite.
 
-A interface de histórico, rankings e personalização adicional dos alertas ficam para etapas posteriores.
+A interface de histórico, os rankings de curtidas e participação e a personalização adicional dos alertas ficam para etapas posteriores.
