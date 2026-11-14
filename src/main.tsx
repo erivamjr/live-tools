@@ -12,6 +12,7 @@ import { AlertGoals, useAlertGoals } from "./alert-goals";
 import { GiftRanking } from "./gift-ranking";
 import { LiveHistory } from "./live-history";
 import { AudienceRanking } from "./audience-ranking";
+import { SimulatorSequence } from "./simulator-sequence";
 import "./styles.css";
 
 const icon = { chat: MessageCircle, gift: Gift, follow: UserPlus, like: Heart, share: Share2 };
@@ -76,8 +77,10 @@ function App() {
         const body = await response.json().catch(() => null);
         throw new Error(body?.error ?? "O servidor local recusou a operação.");
       }
+      return true;
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Falha ao acessar o servidor local.");
+      return false;
     } finally {
       setPending(false);
     }
@@ -151,6 +154,7 @@ function App() {
                 : <p>As mensagens de teste aparecem aqui.</p>}
             </div>
             <p className="sim-note">Eventos de teste são mantidos em memória.</p>
+            <SimulatorSequence online={online} pending={pending} send={(type) => command("simulate", type)} />
           </section>
         )}
         {section === "speech" && <ChatSpeechPanel reader={reader} />}

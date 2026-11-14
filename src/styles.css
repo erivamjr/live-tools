@@ -61,6 +61,8 @@ h1 { font-size: clamp(32px, 5vw, 50px); font-weight: 750; letter-spacing: -.05em
 .preview-content svg { color: #67e8f9; flex-shrink: 0; }
 .preview-content p { color: #e0cffa; }
 .sim-note { margin-top: 8px; }
+.sim-sequence { margin-top: 18px; padding-top: 14px; border-top: 1px solid #302a40; }
+.sim-sequence h3 { font-weight: 700; margin-bottom: 5px; }
 .feed { list-style: none; padding: 0; margin: 12px 0 0; max-height: 420px; overflow: auto; }
 .feed li { padding: 12px 0; display: flex; align-items: center; gap: 10px; border-bottom: 1px solid #302a40; }
 .feed li:last-child { border: 0; }

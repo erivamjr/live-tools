@@ -39,6 +39,8 @@ Marque **Ler o nome do espectador** para editar **O que o bot fala**. Use `{nome
 
 ## Alertas da live
 
+Em **Simulador**, dispare um evento individual ou use **Iniciar sequência** para enviar os cinco tipos com intervalo configurável. **Interromper sequência** cancela os próximos envios. Sair do menu também encerra a sequência. Eventos simulados não entram nos rankings, nas metas ou no histórico.
+
 Em **Overlay**, escolha a posição, copie a URL e cole na fonte **Link** do LIVE Studio, se disponível. O [overlay padrão](http://127.0.0.1:4173/?overlay=alerts) cobre os quatro tipos, e a URL anterior de presentes continua disponível. Mantenha o ERLMatador aberto no mesmo computador. A página é transparente e fica vazia entre alertas. Os botões da prévia enviam testes também às fontes abertas. Atualize a URL no LIVE Studio se mudar a posição, os tipos habilitados ou a duração.
 
 No menu **Alertas**, ative ou desative presentes, seguidores, curtidas e compartilhamentos e ajuste a duração de cada tipo. **Testar alerta** usa o simulador e funciona sem live. Os alertas dos eventos reais aparecem no canto inferior direito em qualquer menu. A fila exibe um alerta por vez e prioriza os outros eventos quando há muitas curtidas. As preferências ficam salvas no navegador.
