@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
 import { PrismaClient } from "./generated/prisma/client";
 import { getGiftRanking } from "./gift-ranking";
+import { getAudienceRanking } from "./audience-ranking";
 
 test("soma presentes capturados, respeita períodos de Brasília e alterna a classificação", async () => {
   const db = new PrismaClient({ adapter: new PrismaBetterSqlite3({ url: ":memory:" }) });
@@ -40,6 +41,17 @@ test("soma presentes capturados, respeita períodos de Brasília e alterna a cla
     assert.equal((await ranking()).length, 2);
     await db.manualGift.delete({ where: { id: manual.id } });
     assert.equal((await ranking())[0].diamonds, 70);
+    await db.liveEvent.createMany({ data: [
+      { ...gift, type: "like", quantity: 25, receivedAt: now },
+      { ...gift, type: "like", quantity: null, receivedAt: now },
+      { ...gift, type: "chat", receivedAt: now },
+    ] });
+    assert.equal((await getAudienceRanking(db, "likes", "day", now))[0].likes, 124);
+    const participant = (await getAudienceRanking(db, "participation", "day", now))[0];
+    assert.equal(participant.interactions, 6);
+    assert.equal(participant.likeEvents, 3);
+    assert.equal(participant.gifts, 2);
+    assert.equal(participant.messages, 1);
   } finally {
     await db.$disconnect();
   }

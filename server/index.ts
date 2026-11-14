@@ -141,10 +141,11 @@ app.use((req, res, next) => {
 app.use(express.json({ limit: "8kb" }));
 addWindowsSpeech(app);
 app.get("/api/dashboard", (_req, res) => res.json(dashboard));
-app.get("/api/rankings/likes", async (req, res) => {
+app.get(["/api/rankings/likes", "/api/rankings/participation"], async (req, res) => {
   const { period = "day" } = req.query;
   if (period !== "day" && period !== "month" && period !== "year" && period !== "all") return res.sendStatus(400);
-  res.json(await getAudienceRanking(db, period));
+  const mode = req.path.endsWith("/likes") ? "likes" : "participation";
+  res.json(await getAudienceRanking(db, mode, period));
 });
 app.get("/api/rankings/gifts", async (req, res) => {
   const { period = "day", metric = "diamonds", start, end } = req.query;
