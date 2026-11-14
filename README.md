@@ -51,6 +51,10 @@ Escolha **Personalizado** para informar data inicial e final, ambas incluídas. 
 
 ## Dados locais
 
+Em **Alertas**, personalize animações, mensagens e sons por tipo. Nas mensagens, use `{nome}` e `{mensagem}`. Habilite o áudio no painel com um clique. Para usar as novas opções na cena, atualize a URL em **Overlay**. O som da fonte depende da permissão de reprodução automática.
+
+Em **Metas**, configure alvos para eventos de presente, novos seguidores, eventos de curtida e compartilhamentos. O painel conta os eventos reais recebidos desde a abertura ou o último reset. Um combo ou lote conta como um evento. Os alvos ficam salvos no navegador. O progresso reinicia ao recarregar.
+
 Em **Ranking de curtidas**, os totais somam os incrementos com quantidade informada pelo TikTok. Em **Ranking de participação**, cada mensagem, evento de presente, evento de curtida, novo seguidor ou compartilhamento capturado conta uma vez. Os dois menus usam os eventos reais gravados no SQLite e oferecem os filtros Hoje, Este mês, Este ano e Histórico completo no horário de Brasília. Participação não representa tempo assistido.
 
 O comando `setup` gera o Prisma Client e aplica a migração versionada em `prisma/live-tools.db`. O SQLite registra sessões de captura e eventos reais. Eventos simulados, os contadores do painel e as 40 entradas recentes ficam em memória. O horário exibido na sessão é o início da captura local. Uma interrupção abrupta do processo pode deixar o horário de encerramento em branco. Os dados incluem nomes de usuário e mensagens públicas recebidas durante a captura.
@@ -69,4 +73,4 @@ O comando `setup` gera o Prisma Client e aplica a migração versionada em `pris
 - `shared/` — tipos de status e eventos compartilhados.
 - `prisma/` — esquema e migração SQLite.
 
-A interface de histórico e a personalização adicional dos alertas ficam para etapas posteriores.
+A interface de histórico fica para uma etapa posterior.

@@ -91,6 +91,8 @@ h1 { font-size: clamp(32px, 5vw, 50px); font-weight: 750; letter-spacing: -.05em
 .alert-rule legend span { display: inline-grid; margin-right: 6px; vertical-align: middle; }
 .alert-rule input { accent-color: #a78bfa; }
 .alert-rule input[type=range] { display: block; width: 100%; margin-top: 5px; }
+.goal-progress { width: 100%; height: 8px; accent-color: #a78bfa; }
+.goal-actions { margin-block: 14px 8px; }
 .alert-display { position: fixed; z-index: 5; bottom: 20px; right: 20px; width: min(360px, calc(100% - 40px)); pointer-events: none; }
 .overlay-link { display: grid; gap: 8px; max-width: 640px; margin-top: 20px; font-size: 13px; }
 .overlay-link h3 { font-weight: 700; }

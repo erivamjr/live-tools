@@ -8,6 +8,7 @@ import { ACCOUNT, eventLabels, eventTypes, type Activity, type Dashboard } from 
 import { ChatSpeechPanel } from "./tts/chat-speech-panel";
 import { useChatSpeech } from "./tts/use-chat-speech";
 import { AlertDisplay, AlertsPanel, LiveOverlay, OverlayPanel, useAlerts, useAlertSound } from "./alerts";
+import { AlertGoals, useAlertGoals } from "./alert-goals";
 import { GiftRanking } from "./gift-ranking";
 import { AudienceRanking } from "./audience-ranking";
 import "./styles.css";
@@ -16,7 +17,7 @@ const icon = { chat: MessageCircle, gift: Gift, follow: UserPlus, like: Heart, s
 const statusLabel = { idle: "Desconectado", connecting: "Conectando", live: "Ao vivo", offline: "Fora do ar", error: "Falha na conexão" };
 const clock = new Intl.DateTimeFormat("pt-BR", { timeStyle: "medium" });
 const number = new Intl.NumberFormat("pt-BR");
-const sections = { connection: "Conexão", activity: "Atividade", speech: "Leitor do chat", alerts: "Alertas", overlay: "Overlay", ranking: "Ranking de presentes", likes: "Ranking de curtidas", participation: "Ranking de participação", simulator: "Simulador" };
+const sections = { connection: "Conexão", activity: "Atividade", speech: "Leitor do chat", alerts: "Alertas", goals: "Metas", overlay: "Overlay", ranking: "Ranking de presentes", likes: "Ranking de curtidas", participation: "Ranking de participação", simulator: "Simulador" };
 const initial: Dashboard = {
   status: { state: "idle", detail: "Aguardando o servidor local…" },
   activity: [], counts: { tiktok: 0, simulator: 0 }, activeSince: null,
@@ -36,6 +37,8 @@ function App() {
   const alerts = useAlerts();
   useAlertSound(alerts.current);
   const { enqueueAlert } = alerts;
+  const goals = useAlertGoals();
+  const { countEvent } = goals;
 
   useEffect(() => {
     const socket = io();
@@ -47,10 +50,11 @@ function App() {
       if (activity.source === "simulator" && activity.type === "chat") setPreview(activity);
       enqueue(activity);
       enqueueAlert(activity);
+      countEvent(activity);
       if (activity.type === "gift" && activity.source === "tiktok") setGiftRevision((revision) => revision + 1);
     });
     return () => { socket.disconnect(); };
-  }, [enqueue, enqueueAlert]);
+  }, [enqueue, enqueueAlert, countEvent]);
 
   useEffect(() => {
     if (!preview) return;
@@ -151,6 +155,7 @@ function App() {
         {section === "speech" && <ChatSpeechPanel reader={reader} />}
         {section === "alerts" && <AlertsPanel rules={alerts.rules} update={alerts.update} canTest={online && !pending}
           test={(type) => void command("simulate", type)} />}
+        {section === "goals" && <AlertGoals goals={goals} />}
         {section === "overlay" && <OverlayPanel rules={alerts.rules} canTest={online && !pending}
           test={(type) => void command("simulate", type)} />}
         {section === "ranking" && <GiftRanking revision={giftRevision} />}
