@@ -73,4 +73,4 @@ O comando `setup` gera o Prisma Client e aplica a migração versionada em `pris
 - `shared/` — tipos de status e eventos compartilhados.
 - `prisma/` — esquema e migração SQLite.
 
-A interface de histórico fica para uma etapa posterior.
+Em **Histórico de lives**, consulte as sessões de captura e filtre seus eventos por tipo. Os horários indicam quando o ERLMatador começou e encerrou a captura. Uma reconexão pode gerar outra sessão para a mesma live. Sessões interrompidas podem aparecer como **Sem encerramento registrado**.

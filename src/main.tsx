@@ -10,6 +10,7 @@ import { useChatSpeech } from "./tts/use-chat-speech";
 import { AlertDisplay, AlertsPanel, LiveOverlay, OverlayPanel, useAlerts, useAlertSound } from "./alerts";
 import { AlertGoals, useAlertGoals } from "./alert-goals";
 import { GiftRanking } from "./gift-ranking";
+import { LiveHistory } from "./live-history";
 import { AudienceRanking } from "./audience-ranking";
 import "./styles.css";
 
@@ -17,7 +18,7 @@ const icon = { chat: MessageCircle, gift: Gift, follow: UserPlus, like: Heart, s
 const statusLabel = { idle: "Desconectado", connecting: "Conectando", live: "Ao vivo", offline: "Fora do ar", error: "Falha na conexão" };
 const clock = new Intl.DateTimeFormat("pt-BR", { timeStyle: "medium" });
 const number = new Intl.NumberFormat("pt-BR");
-const sections = { connection: "Conexão", activity: "Atividade", speech: "Leitor do chat", alerts: "Alertas", goals: "Metas", overlay: "Overlay", ranking: "Ranking de presentes", likes: "Ranking de curtidas", participation: "Ranking de participação", simulator: "Simulador" };
+const sections = { connection: "Conexão", activity: "Atividade", speech: "Leitor do chat", alerts: "Alertas", goals: "Metas", overlay: "Overlay", ranking: "Ranking de presentes", likes: "Ranking de curtidas", participation: "Ranking de participação", history: "Histórico de lives", simulator: "Simulador" };
 const initial: Dashboard = {
   status: { state: "idle", detail: "Aguardando o servidor local…" },
   activity: [], counts: { tiktok: 0, simulator: 0 }, activeSince: null,
@@ -159,6 +160,7 @@ function App() {
         {section === "overlay" && <OverlayPanel rules={alerts.rules} canTest={online && !pending}
           test={(type) => void command("simulate", type)} />}
         {section === "ranking" && <GiftRanking revision={giftRevision} />}
+        {section === "history" && <LiveHistory />}
         {(section === "likes" || section === "participation") && <AudienceRanking key={section} mode={section} revision={connectionRevision} />}
       </main>
       {section !== "overlay" && <AlertDisplay alert={alerts.current} />}

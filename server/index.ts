@@ -10,6 +10,7 @@ import { ACCOUNT, eventTypes, type Activity, type ConnectionStatus, type Dashboa
 import { normalize, simulate } from "./events";
 import { addWindowsSpeech } from "./windows-speech";
 import { getGiftRanking } from "./gift-ranking";
+import { addLiveHistory } from "./live-history";
 import { getAudienceRanking } from "./audience-ranking";
 import { rankingMetrics, rankingPeriods, validDate, type RankingMetric, type RankingPeriod } from "../shared/ranking";
 
@@ -141,6 +142,7 @@ app.use((req, res, next) => {
 app.use(express.json({ limit: "8kb" }));
 addWindowsSpeech(app);
 app.get("/api/dashboard", (_req, res) => res.json(dashboard));
+addLiveHistory(app, db, () => active?.sessionId);
 app.get(["/api/rankings/likes", "/api/rankings/participation"], async (req, res) => {
   const { period = "day" } = req.query;
   if (period !== "day" && period !== "month" && period !== "year" && period !== "all") return res.sendStatus(400);
