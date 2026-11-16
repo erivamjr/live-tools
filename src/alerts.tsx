@@ -187,12 +187,14 @@ export function OverlayPanel({ rules, canTest, test }: {
   }
   async function copy() {
     try {
-      await navigator.clipboard.writeText(url.href);
-      setCopied(url.href);
+      await navigator.clipboard.writeText(studioUrl.href);
+      setCopied(studioUrl.href);
     } catch {
       setCopied("manual");
     }
   }
+  const studioUrl = new URL(url.href);
+  studioUrl.hash = "tiktok.studio";
   return <section className="surface panel" aria-labelledby="overlay-title">
     <div className="panel-heading"><div><h2 id="overlay-title">Overlay para o LIVE Studio</h2><p>Cole a URL na fonte Link da sua cena.</p></div></div>
     <div className="overlay-link">
@@ -204,14 +206,14 @@ export function OverlayPanel({ rules, canTest, test }: {
         </select>
       </label>
       <label className="speech-field">URL da fonte
-        <input readOnly value={url.href} onFocus={(event) => event.target.select()} />
+        <input readOnly value={studioUrl.href} onFocus={(event) => event.target.select()} />
       </label>
       <div className="speech-actions">
-        <Button onClick={() => void copy()}>Copiar URL</Button>
+        <Button onClick={() => void copy()}>Copiar URL para o LIVE Studio</Button>
         <a className="overlay-preview" href={url.href} target="_blank" rel="noreferrer">Abrir overlay</a>
       </div>
       <p className="speech-note">Ao mudar os alertas ou a posição, atualize a URL no LIVE Studio. A reprodução automática depende da fonte aceitar áudio.</p>
-      <p className="speech-note" role="status">{copied === url.href ? "URL copiada." : copied === "manual" ? "Selecione e copie a URL acima." : ""}</p>
+      <p className="speech-note" role="status">{copied === studioUrl.href ? "URL copiada." : copied === "manual" ? "Selecione e copie a URL acima." : ""}</p>
     </div>
     <h3 className="overlay-preview-title">Prévia da fonte</h3>
     <iframe className="overlay-frame" title="Prévia do overlay transparente" src={url.href + "&silencioso=1"} />
