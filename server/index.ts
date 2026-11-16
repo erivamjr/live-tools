@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
 import { Prisma, PrismaClient } from "./generated/prisma/client";
 import { Server } from "socket.io";
-import { ControlEvent, TikTokLiveConnection, UserOfflineError, WebcastEvent } from "tiktok-live-connector";
+import { ControlEvent, fetchRoomInfoFromApiLiveRoute, TikTokLiveConnection, UserOfflineError, WebcastEvent } from "tiktok-live-connector";
 import { ACCOUNT, eventTypes, type Activity, type ConnectionStatus, type Dashboard, type EventType } from "../shared/live";
 import { normalize, simulate } from "./events";
 import { addWindowsSpeech } from "./windows-speech";
@@ -111,10 +111,18 @@ function connect() {
     }
   });
   run.pending = Promise.resolve().then(async () => {
-    const isLive = await connector.fetchIsLive();
+    // The connector treats every profile status other than 4 as live.
+    const profile = await fetchRoomInfoFromApiLiveRoute({ webClient: connector.webClient, uniqueId: ACCOUNT });
     if (run.closing) return;
-    if (!isLive) {
+    const liveStatus = profile.data?.liveRoom?.status;
+    if (liveStatus !== 2) {
       void close(run, { state: "offline", detail: "A conta está fora do ar. Inicie sua live e tente novamente." });
+      return;
+    }
+    const room = await connector.fetchRoomInfo();
+    if (run.closing) return;
+    if (room.data?.status !== 2) {
+      void close(run, { state: "offline", detail: "O TikTok não confirmou uma sala ao vivo para @erlmatador." });
       return;
     }
     status("connecting", "Live confirmada. Abrindo a captura…");
