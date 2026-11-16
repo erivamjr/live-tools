@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
 import { Prisma, PrismaClient } from "./generated/prisma/client";
 import { Server } from "socket.io";
-import { ControlEvent, TikTokLiveConnection, WebcastEvent } from "tiktok-live-connector";
+import { ControlEvent, TikTokLiveConnection, UserOfflineError, WebcastEvent } from "tiktok-live-connector";
 import { ACCOUNT, eventTypes, type Activity, type ConnectionStatus, type Dashboard, type EventType } from "../shared/live";
 import { normalize, simulate } from "./events";
 import { addWindowsSpeech } from "./windows-speech";
@@ -93,7 +93,7 @@ function connect() {
   const connector = new TikTokLiveConnection(ACCOUNT, { processInitialData: false, authenticateWs: false, useMobile: false });
   const run: LiveRun = { connector, pending: Promise.resolve(), closing: false };
   active = run;
-  status("connecting", "Buscando a transmissão pública no TikTok…");
+  status("connecting", "Verificando se @erlmatador está ao vivo…");
   connector.on(WebcastEvent.CHAT, (data) => capture(run, "chat", data));
   connector.on(WebcastEvent.GIFT, (data) => capture(run, "gift", data));
   connector.on(WebcastEvent.LIKE, (data) => capture(run, "like", data));
@@ -111,6 +111,13 @@ function connect() {
     }
   });
   run.pending = Promise.resolve().then(async () => {
+    const isLive = await connector.fetchIsLive();
+    if (run.closing) return;
+    if (!isLive) {
+      void close(run, { state: "offline", detail: "A conta está fora do ar. Inicie sua live e tente novamente." });
+      return;
+    }
+    status("connecting", "Live confirmada. Abrindo a captura…");
     const state = await connector.connect();
     if (run.closing) return;
     const session = await db.liveSession.create({ data: { account: ACCOUNT, roomId: state.roomId } });
@@ -119,7 +126,7 @@ function connect() {
     dashboard.activeSince = session.startedAt.toISOString();
     status("live", "Recebendo eventos da transmissão pública.");
   }).catch((error: unknown) => {
-    const offline = error instanceof Error && error.constructor.name === "UserOfflineError";
+    const offline = error instanceof UserOfflineError;
     console.error("Falha ao conectar:", error instanceof Error ? error.constructor.name : "erro desconhecido");
     void close(run, offline
       ? { state: "offline", detail: "A conta está fora do ar. Inicie sua live e tente novamente." }
