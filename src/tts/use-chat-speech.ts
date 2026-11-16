@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Activity } from "../../shared/live";
+import { geminiVoices, type GeminiVoice } from "../../shared/gemini-voices";
 import { announce, defaults, queueLimit, speechText, type SpeechSettings } from "./filters";
 
 const storageKey = "erlmatador-chat-speech-v1";
@@ -36,6 +37,10 @@ export function useChatSpeech() {
   const [useWindows, setUseWindows] = useState(false);
   const windowsAvailable = useRef(false);
   const preferWindows = useRef(false);
+  const [geminiVoice, setGeminiVoice] = useState<GeminiVoice | "">("");
+  const gemini = useRef<GeminiVoice | "">("");
+  const fallback = useRef(false);
+  const [geminiStatus, setGeminiStatus] = useState("");
   const request = useRef<AbortController | undefined>(undefined);
   const [enabled, setEnabled] = useState(false);
   const enabledRef = useRef(false);
@@ -86,7 +91,8 @@ export function useChatSpeech() {
     const voice = (config.current.voice && voicesRef.current.find(({ voiceURI }) => voiceURI === config.current.voice))
       || voicesRef.current[0];
     const useNative = windowsAvailable.current && (preferWindows.current || !voice);
-    if ((!useNative && (!synth || !voice)) || !waiting.current.length) return;
+    const google = fallback.current ? "" : gemini.current;
+    if ((!google && !useNative && (!synth || !voice)) || !waiting.current.length) return;
     const item = waiting.current[0];
     waiting.current = waiting.current.slice(1);
     setQueue(waiting.current);
@@ -117,7 +123,62 @@ export function useChatSpeech() {
         fail("O Windows não conseguiu reproduzir a voz. Verifique o dispositivo de áudio e teste novamente.");
       });
     }
-    if (useNative) {
+    if (google) {
+      const controller = new AbortController();
+      request.current = controller;
+      void (async () => {
+        let url: string | undefined;
+        let playback: HTMLAudioElement | undefined;
+        const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(90000)]);
+        function stopAudio() { playback?.pause(); }
+        try {
+          const response = await fetch("/api/speech/gemini/chat", {
+            method: "POST", headers: { "Content-Type": "application/json" }, signal,
+            body: JSON.stringify({ voice: google, text: item.text }),
+          });
+          if (!response.ok) throw new Error(response.status === 429 ? "Cota do Gemini atingida." : "Gemini indisponível.");
+          url = URL.createObjectURL(await response.blob());
+          signal.throwIfAborted();
+          playback = new Audio(url);
+          playback.volume = config.current.volume;
+          playback.playbackRate = config.current.rate;
+          const audio = playback;
+          signal.addEventListener("abort", stopAudio, { once: true });
+          await new Promise<void>((resolve, reject) => {
+            audio.onended = () => resolve();
+            audio.onerror = () => reject(new Error("Falha ao reproduzir o Gemini."));
+            signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+            void audio.play().catch(reject);
+          });
+          if (request.current !== controller) return;
+          request.current = undefined;
+          setCurrent(undefined);
+          playNext();
+        } catch (cause) {
+          if (request.current !== controller) return;
+          request.current = undefined;
+          if (gemini.current !== google) {
+            waiting.current = [item, ...waiting.current].slice(0, queueLimit);
+            playNext();
+            return;
+          }
+          if (!windowsAvailable.current) {
+            setCurrent(undefined);
+            fail("Gemini indisponível e a voz nativa do Windows não está disponível.");
+            return;
+          }
+          fallback.current = true;
+          setGeminiStatus(`${cause instanceof Error && cause.message === "Cota do Gemini atingida." ? cause.message : "Falha no Gemini."} Usando a voz do Windows. Clique em Retomar Gemini para tentar novamente.`);
+          speakOnWindows();
+        } finally {
+          signal.removeEventListener("abort", stopAudio);
+          stopAudio();
+          if (url) URL.revokeObjectURL(url);
+        }
+      })();
+      return;
+    }
+    if (useNative || (fallback.current && windowsAvailable.current)) {
       speakOnWindows();
       return;
     }
@@ -167,7 +228,7 @@ export function useChatSpeech() {
   }
 
   function test(enable = false) {
-    if ((!voicesRef.current.length && !windowsAvailable.current) || waiting.current.length >= queueLimit) return;
+    if ((!gemini.current && !voicesRef.current.length && !windowsAvailable.current) || waiting.current.length >= queueLimit) return;
     if (enable) {
       enabledRef.current = true;
       setEnabled(true);
@@ -199,7 +260,7 @@ export function useChatSpeech() {
   }
 
   const enqueue = useCallback((event: Activity) => {
-    if (!enabledRef.current || (!voicesRef.current.length && !windowsAvailable.current) || waiting.current.length >= queueLimit) return;
+    if (!enabledRef.current || (!gemini.current && !voicesRef.current.length && !windowsAvailable.current) || waiting.current.length >= queueLimit) return;
     const text = speechText(event, config.current);
     if (!text) return;
     waiting.current = [...waiting.current, { id: event.id, text, event }];
@@ -217,5 +278,13 @@ export function useChatSpeech() {
     preferWindows.current = value;
     setUseWindows(value);
   }
-  return { settings, voices, supported: Boolean(synth), windowsVoice, useWindows, selectWindows, enabled, error, queue, current, update, test, disable, clear, skip, enqueue };
+  function selectGemini(value: string) {
+    const voice = geminiVoices.find((name) => name === value) ?? "";
+    gemini.current = voice;
+    fallback.current = false;
+    setGeminiVoice(voice);
+    setGeminiStatus("");
+  }
+  return { settings, voices, supported: Boolean(synth), windowsVoice, useWindows, selectWindows,
+    geminiVoice, geminiStatus, selectGemini, enabled, error, queue, current, update, test, disable, clear, skip, enqueue };
 }

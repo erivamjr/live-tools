@@ -33,7 +33,7 @@ O navegador usa as vozes locais que o Windows disponibiliza, com preferência po
 
 A opção **Voz do Windows (português do Brasil)** usa diretamente a síntese local e a saída padrão do Windows. O leitor também recorre a essa opção se a voz do navegador falhar.
 
-Para comparar vozes do Google, crie uma chave no [Google AI Studio](https://aistudio.google.com/api-keys) e salve `GEMINI_API_KEY=sua_chave` no arquivo `.env` da pasta do projeto. O Git ignora esse arquivo. Em **Leitor do chat → Voz e áudio**, selecione uma voz do Gemini, clique em **Gerar amostra** e reproduza o áudio. Cada amostra faz uma chamada ao Gemini 2.5 Flash Preview TTS e usa a cota do projeto. O servidor envia uma frase fixa de teste, e o leitor de chat continua usando a voz local.
+Para usar as vozes do Google, crie uma chave no [Google AI Studio](https://aistudio.google.com/api-keys) e salve `GEMINI_API_KEY=sua_chave` no arquivo `.env` da pasta do projeto. O Git ignora esse arquivo. Em **Leitor do chat → Voz e áudio**, use **Gerar amostra** para comparar as vozes. Para ler o chat, escolha uma voz do grupo **Google Gemini** no campo **Voz** e ative a leitura. Cada leitura Gemini envia ao Google o texto após os filtros e usa uma chamada da API. Se houver falha ou limite de cota, o leitor passa a usar a voz do Windows. Clique em **Retomar Gemini** para tentar novamente. A opção Google vale até recarregar a página.
 
 Marque **Ler o nome do espectador** para editar **O que o bot fala**. Use `{nome}` para o espectador e `{mensagem}` para o texto do chat, como em `{nome} fala: {mensagem}`. O botão **Testar voz** lê uma amostra com a frase escolhida.
 

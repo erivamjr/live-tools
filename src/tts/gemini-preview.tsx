@@ -38,7 +38,7 @@ export function GeminiPreview({ volume, rate }: { volume: number; rate: number }
 
   return <fieldset className="alert-rule">
     <legend>Teste de voz do Google Gemini</legend>
-    <p className="speech-note">Gera uma frase fixa em português do Brasil. A leitura do chat continua usando a voz local.</p>
+    <p className="speech-note">Gera uma frase fixa em português do Brasil para comparar as vozes antes de escolher a do chat.</p>
     <label className="speech-field">Voz do Google
       <select value={voice} disabled={pending} onChange={(event) => setVoice(event.target.value as GeminiVoice)}>
         {geminiVoices.map((name) => <option key={name}>{name}</option>)}

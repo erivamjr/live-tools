@@ -5,34 +5,46 @@ import { SectionMenu } from "@/components/section-menu";
 import { announce, queueLimit } from "./filters";
 import type { useChatSpeech } from "./use-chat-speech";
 import { GeminiPreview } from "./gemini-preview";
+import { geminiVoices } from "../../shared/gemini-voices";
 
 const sections = { voice: "Voz e áudio", phrase: "Frase do bot", filters: "Filtros", queue: "Fila" };
 
 export function ChatSpeechPanel({ reader }: { reader: ReturnType<typeof useChatSpeech> }) {
   const [section, setSection] = useState<keyof typeof sections>("voice");
-  const { settings, voices, supported, windowsVoice, useWindows, selectWindows, enabled, error, queue, current, update, test, disable, clear, skip } = reader;
-  const canSpeak = voices.length > 0 || windowsVoice;
+  const { settings, voices, supported, windowsVoice, useWindows, selectWindows, geminiVoice, geminiStatus, selectGemini,
+    enabled, error, queue, current, update, test, disable, clear, skip } = reader;
+  const canSpeak = voices.length > 0 || windowsVoice || Boolean(geminiVoice);
   return (
     <section className="surface panel speech-panel" aria-labelledby="speech-title">
       <div className="panel-heading">
         <span className="section-icon cyan"><Volume2 size={20} /></span>
-        <div><h2 id="speech-title">Leitor do chat</h2><p>Vozes locais em português para mensagens novas.</p></div>
+        <div><h2 id="speech-title">Leitor do chat</h2><p>Leitura em português com vozes locais ou do Gemini.</p></div>
         <span className="status speech-status" data-state={enabled ? "live" : "idle"}>{enabled ? "Ativo" : "Desativado"}</span>
       </div>
       <SectionMenu label="Configurações do leitor" sections={sections} selected={section} onSelect={setSection} />
       {section === "voice" && (
         <div className="speech-settings">
           <label className="speech-field">Voz
-            <select disabled={!canSpeak} value={windowsVoice && (useWindows || !voices.length) ? "windows" : voices.some((voice) => voice.voiceURI === settings.voice) ? settings.voice : ""}
+            <select value={geminiVoice ? `gemini:${geminiVoice}` : windowsVoice && (useWindows || !voices.length) ? "windows" : voices.some((voice) => voice.voiceURI === settings.voice) ? settings.voice : ""}
               onChange={(event) => {
-                selectWindows(event.target.value === "windows");
-                if (event.target.value !== "windows") update("voice", event.target.value);
+                const value = event.target.value;
+                if (value.startsWith("gemini:")) {
+                  selectGemini(value.slice(7));
+                } else {
+                  selectGemini("");
+                  selectWindows(value === "windows");
+                  if (value !== "windows") update("voice", value);
+                }
               }}>
               {windowsVoice && <option value="windows">Voz do Windows (português do Brasil)</option>}
               <option value="">Automática (prioriza português do Brasil)</option>
               {voices.map((voice) => <option key={voice.voiceURI} value={voice.voiceURI}>{voice.name} · {voice.lang}</option>)}
+              <optgroup label="Google Gemini">
+                {geminiVoices.map((voice) => <option key={voice} value={`gemini:${voice}`}>{voice}</option>)}
+              </optgroup>
             </select>
           </label>
+          {geminiVoice && <p className="speech-note">Ao usar o Gemini, o texto aprovado pelos filtros é enviado ao Google e consome a cota da API. A escolha vale até recarregar o painel.</p>}
           {!supported && !windowsVoice && <p className="speech-note">Abra o painel no Edge ou Chrome para usar a síntese de voz.</p>}
           {supported && !canSpeak && <p className="speech-note">Nenhuma voz local em português disponível. Adicione uma voz nas configurações de Fala do Windows e reabra o navegador.</p>}
           <div className="speech-sliders">
@@ -70,6 +82,10 @@ export function ChatSpeechPanel({ reader }: { reader: ReturnType<typeof useChatS
           <label className="speech-field">Usuários bloqueados <input value={settings.blockedUsers} maxLength={2000} placeholder="Separe por vírgulas" onChange={(event) => update("blockedUsers", event.target.value)} /></label>
         </div>}
       {error && <p className="error" role="alert">{error}</p>}
+      {geminiVoice && geminiStatus && <div className="speech-actions">
+        <p className="speech-note" role="status">{geminiStatus}</p>
+        <Button variant="outline" onClick={() => selectGemini(geminiVoice)}>Retomar Gemini</Button>
+      </div>}
       {section === "queue" && <div className="speech-queue">
         <div><h3>Fila de leitura · {queue.length}/{queueLimit}</h3><p className="speech-note">{current ? `Lendo: ${current.text}` : "Nenhuma mensagem em leitura."}</p></div>
         <div className="speech-actions">
