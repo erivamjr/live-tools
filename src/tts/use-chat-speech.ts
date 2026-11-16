@@ -25,7 +25,7 @@ function loadSettings(): SpeechSettings {
   }
 }
 
-type Item = { id: string; text: string; event?: Activity };
+type Item = { id: string; text: string; event?: Activity; previewVoice?: GeminiVoice };
 const synth = typeof window !== "undefined" ? window.speechSynthesis : undefined;
 
 export function useChatSpeech() {
@@ -91,7 +91,7 @@ export function useChatSpeech() {
     const voice = (config.current.voice && voicesRef.current.find(({ voiceURI }) => voiceURI === config.current.voice))
       || voicesRef.current[0];
     const useNative = windowsAvailable.current && (preferWindows.current || !voice);
-    const google = fallback.current ? "" : gemini.current;
+    const google = waiting.current[0]?.previewVoice || (fallback.current ? "" : gemini.current);
     if ((!google && !useNative && (!synth || !voice)) || !waiting.current.length) return;
     const item = waiting.current[0];
     waiting.current = waiting.current.slice(1);
@@ -132,11 +132,14 @@ export function useChatSpeech() {
         const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(90000)]);
         function stopAudio() { playback?.pause(); }
         try {
-          const response = await fetch("/api/speech/gemini/chat", {
+          const response = await fetch(item.previewVoice ? "/api/speech/gemini" : "/api/speech/gemini/chat", {
             method: "POST", headers: { "Content-Type": "application/json" }, signal,
             body: JSON.stringify({ voice: google, text: item.text }),
           });
-          if (!response.ok) throw new Error(response.status === 429 ? "Cota do Gemini atingida." : "Gemini indisponível.");
+          if (!response.ok) {
+            const detail = await response.json().catch(() => null);
+            throw new Error(response.status === 429 ? "Cota do Gemini atingida." : detail?.error ?? "Gemini indisponível.");
+          }
           url = URL.createObjectURL(await response.blob());
           signal.throwIfAborted();
           playback = new Audio(url);
@@ -157,6 +160,15 @@ export function useChatSpeech() {
         } catch (cause) {
           if (request.current !== controller) return;
           request.current = undefined;
+          if (item.previewVoice) {
+            setCurrent(undefined);
+            const detail = cause instanceof Error && cause.name === "NotAllowedError"
+              ? "O navegador bloqueou a reprodução automática. Use Gerar amostra e clique em Reproduzir."
+              : cause instanceof Error ? cause.message : "Falha ao gerar a amostra.";
+            setError(`Teste de ${item.previewVoice}: ${detail}`);
+            playNext();
+            return;
+          }
           if (gemini.current !== google) {
             waiting.current = [item, ...waiting.current].slice(0, queueLimit);
             playNext();
@@ -234,9 +246,10 @@ export function useChatSpeech() {
       setEnabled(true);
     }
     setError("");
+    if (enable && gemini.current) return;
     const { readUser, announcement } = config.current;
     const text = readUser ? announce("Fulano", sample, announcement) : sample;
-    waiting.current = [...waiting.current, { id: crypto.randomUUID(), text }];
+    waiting.current = [...waiting.current, { id: crypto.randomUUID(), text, previewVoice: gemini.current || undefined }];
     setQueue(waiting.current);
     pump();
   }
