@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { SectionMenu } from "@/components/section-menu";
 import { announce, queueLimit } from "./filters";
 import type { useChatSpeech } from "./use-chat-speech";
+import { GeminiPreview } from "./gemini-preview";
 
 const sections = { voice: "Voz e áudio", phrase: "Frase do bot", filters: "Filtros", queue: "Fila" };
 
@@ -46,6 +47,7 @@ export function ChatSpeechPanel({ reader }: { reader: ReturnType<typeof useChatS
             <Button disabled={!canSpeak && !enabled} onClick={() => enabled ? disable() : test(true)}>{enabled ? "Desativar leitura" : "Ativar leitura"}</Button>
             <Button variant="outline" disabled={!canSpeak || queue.length >= queueLimit} onClick={() => test()}>Testar voz</Button>
           </div>
+          <GeminiPreview volume={settings.volume} rate={settings.rate} />
         </div>
       )}
       {section === "phrase" && <div className="speech-settings">

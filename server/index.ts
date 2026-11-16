@@ -9,6 +9,7 @@ import { ControlEvent, TikTokLiveConnection, WebcastEvent } from "tiktok-live-co
 import { ACCOUNT, eventTypes, type Activity, type ConnectionStatus, type Dashboard, type EventType } from "../shared/live";
 import { normalize, simulate } from "./events";
 import { addWindowsSpeech } from "./windows-speech";
+import { addGeminiSpeech } from "./gemini-speech";
 import { getGiftRanking } from "./gift-ranking";
 import { addLiveHistory } from "./live-history";
 import { getAudienceRanking } from "./audience-ranking";
@@ -141,6 +142,7 @@ app.use((req, res, next) => {
 });
 app.use(express.json({ limit: "8kb" }));
 addWindowsSpeech(app);
+addGeminiSpeech(app);
 app.get("/api/dashboard", (_req, res) => res.json(dashboard));
 addLiveHistory(app, db, () => active?.sessionId);
 app.get(["/api/rankings/likes", "/api/rankings/participation"], async (req, res) => {
