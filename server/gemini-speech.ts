@@ -58,12 +58,16 @@ export function addGeminiSpeech(app: Express) {
     const controller = new AbortController();
     res.once("close", () => controller.abort());
     try {
-      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(preview ? 30000 : 8000)]);
+      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(preview ? 30000 : 15000)]);
       const result = await generateGeminiSpeech(key, voice, preview ? sample : text, signal);
       if (result.audio) return res.set("Cache-Control", "no-store").type("audio/wav").send(result.audio);
       if (result.status === 429) return res.status(429).json({ error: "Limite de uso do Gemini atingido. Confira a cota no AI Studio." });
       return res.status(502).json({ error: `O Gemini não retornou áudio (HTTP ${result.status}). Confira a chave e o acesso ao modelo.` });
-    } catch {
+    } catch (error) {
+      if (res.destroyed) return;
+      if (error instanceof Error && error.name === "TimeoutError") {
+        return res.status(504).json({ error: "O Gemini demorou para responder." });
+      }
       return res.status(502).json({ error: "Não foi possível acessar o Gemini. Verifique a internet e tente novamente." });
     } finally {
       pending = false;

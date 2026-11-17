@@ -39,7 +39,8 @@ export function useChatSpeech() {
   const preferWindows = useRef(false);
   const [geminiVoice, setGeminiVoice] = useState<GeminiVoice | "">("");
   const gemini = useRef<GeminiVoice | "">("");
-  const fallback = useRef(false);
+  const retryAt = useRef(0);
+  const quotaDelay = useRef(60);
   const [geminiStatus, setGeminiStatus] = useState("");
   const request = useRef<AbortController | undefined>(undefined);
   const [enabled, setEnabled] = useState(false);
@@ -91,7 +92,8 @@ export function useChatSpeech() {
     const voice = (config.current.voice && voicesRef.current.find(({ voiceURI }) => voiceURI === config.current.voice))
       || voicesRef.current[0];
     const useNative = windowsAvailable.current && (preferWindows.current || !voice);
-    const google = waiting.current[0]?.previewVoice || (fallback.current ? "" : gemini.current);
+    const usingFallback = Date.now() < retryAt.current;
+    const google = waiting.current[0]?.previewVoice || (usingFallback ? "" : gemini.current);
     if ((!google && !useNative && (!synth || !voice)) || !waiting.current.length) return;
     const item = waiting.current[0];
     waiting.current = waiting.current.slice(1);
@@ -129,6 +131,7 @@ export function useChatSpeech() {
       void (async () => {
         let url: string | undefined;
         let playback: HTMLAudioElement | undefined;
+        let status = 0;
         const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(90000)]);
         function stopAudio() { playback?.pause(); }
         try {
@@ -137,6 +140,7 @@ export function useChatSpeech() {
             body: JSON.stringify({ voice: google, text: item.text }),
           });
           if (!response.ok) {
+            status = response.status;
             const detail = await response.json().catch(() => null);
             throw new Error(response.status === 429 ? "Cota do Gemini atingida." : detail?.error ?? "Gemini indisponível.");
           }
@@ -155,6 +159,11 @@ export function useChatSpeech() {
           });
           if (request.current !== controller) return;
           request.current = undefined;
+          if (gemini.current === google) {
+            retryAt.current = 0;
+            quotaDelay.current = 60;
+            setGeminiStatus("");
+          }
           setCurrent(undefined);
           playNext();
         } catch (cause) {
@@ -179,8 +188,11 @@ export function useChatSpeech() {
             fail("Gemini indisponível e a voz nativa do Windows não está disponível.");
             return;
           }
-          fallback.current = true;
-          setGeminiStatus(`${cause instanceof Error && cause.message === "Cota do Gemini atingida." ? cause.message : "Falha no Gemini."} Usando a voz do Windows. Clique em Retomar Gemini para tentar novamente.`);
+          const delay = status === 429 ? quotaDelay.current : 30;
+          if (status === 429) quotaDelay.current = Math.min(delay * 2, 900);
+          retryAt.current = Date.now() + delay * 1000;
+          const detail = cause instanceof Error ? cause.message : "Falha no Gemini.";
+          setGeminiStatus(`${detail} Usando o Windows. O painel tenta ${google} na próxima mensagem após ${delay} s.`);
           speakOnWindows();
         } finally {
           signal.removeEventListener("abort", stopAudio);
@@ -190,7 +202,7 @@ export function useChatSpeech() {
       })();
       return;
     }
-    if (useNative || (fallback.current && windowsAvailable.current)) {
+    if (useNative || (usingFallback && windowsAvailable.current)) {
       speakOnWindows();
       return;
     }
@@ -294,7 +306,8 @@ export function useChatSpeech() {
   function selectGemini(value: string) {
     const voice = geminiVoices.find((name) => name === value) ?? "";
     gemini.current = voice;
-    fallback.current = false;
+    retryAt.current = 0;
+    quotaDelay.current = 60;
     setGeminiVoice(voice);
     setGeminiStatus("");
   }
