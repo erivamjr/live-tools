@@ -90,7 +90,9 @@ function capture(run: LiveRun, type: EventType, payload: unknown) {
 }
 
 function connect() {
-  const connector = new TikTokLiveConnection(ACCOUNT, { processInitialData: false, authenticateWs: false, useMobile: false });
+  const connector = new TikTokLiveConnection(ACCOUNT, {
+    processInitialData: false, authenticateWs: false, useMobile: false, fetchRoomInfoOnConnect: false,
+  });
   const run: LiveRun = { connector, pending: Promise.resolve(), closing: false };
   active = run;
   status("connecting", "Verificando se @erlmatador está ao vivo…");
@@ -114,19 +116,17 @@ function connect() {
     // The connector treats every profile status other than 4 as live.
     const profile = await fetchRoomInfoFromApiLiveRoute({ webClient: connector.webClient, uniqueId: ACCOUNT });
     if (run.closing) return;
-    const liveStatus = profile.data?.liveRoom?.status;
-    if (liveStatus !== 2) {
+    const liveRoom = profile.data?.liveRoom;
+    if (liveRoom?.status === 4) {
       void close(run, { state: "offline", detail: "A conta está fora do ar. Inicie sua live e tente novamente." });
       return;
     }
-    const room = await connector.fetchRoomInfo();
-    if (run.closing) return;
-    if (room.data?.status !== 2) {
-      void close(run, { state: "offline", detail: "O TikTok não confirmou uma sala ao vivo para @erlmatador." });
+    if (liveRoom?.status !== 2 || typeof liveRoom.roomId !== "string" || !/^[1-9]\d*$/.test(liveRoom.roomId)) {
+      void close(run, { state: "error", detail: "O TikTok não confirmou o status e o ID da sala de @erlmatador. Tente novamente." });
       return;
     }
     status("connecting", "Live confirmada. Abrindo a captura…");
-    const state = await connector.connect();
+    const state = await connector.connect(liveRoom.roomId);
     if (run.closing) return;
     const session = await db.liveSession.create({ data: { account: ACCOUNT, roomId: state.roomId } });
     run.sessionId = session.id;
