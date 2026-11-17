@@ -117,16 +117,17 @@ function connect() {
     const profile = await fetchRoomInfoFromApiLiveRoute({ webClient: connector.webClient, uniqueId: ACCOUNT });
     if (run.closing) return;
     const liveRoom = profile.data?.liveRoom;
+    const roomId = liveRoom?.roomId || profile.data?.user?.roomId;
     if (liveRoom?.status === 4) {
       void close(run, { state: "offline", detail: "A conta está fora do ar. Inicie sua live e tente novamente." });
       return;
     }
-    if (liveRoom?.status !== 2 || typeof liveRoom.roomId !== "string" || !/^[1-9]\d*$/.test(liveRoom.roomId)) {
+    if (liveRoom?.status !== 2 || typeof roomId !== "string" || !/^[1-9]\d*$/.test(roomId)) {
       void close(run, { state: "error", detail: "O TikTok não confirmou o status e o ID da sala de @erlmatador. Tente novamente." });
       return;
     }
     status("connecting", "Live confirmada. Abrindo a captura…");
-    const state = await connector.connect(liveRoom.roomId);
+    const state = await connector.connect(roomId);
     if (run.closing) return;
     const session = await db.liveSession.create({ data: { account: ACCOUNT, roomId: state.roomId } });
     run.sessionId = session.id;
