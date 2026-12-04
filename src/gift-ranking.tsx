@@ -1,3 +1,4 @@
+import { apiFetch } from "./api";
 import { useEffect, useState } from "react";
 import { Gift } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -24,7 +25,7 @@ export function GiftRanking({ revision }: { revision: number }) {
       try {
         const params = new URLSearchParams({ period, metric });
         if (period === "custom") { params.set("start", start); params.set("end", end); }
-        const response = await fetch(`/api/rankings/gifts?${params}`, {
+        const response = await apiFetch(`/api/rankings/gifts?${params}`, {
           signal: controller.signal, cache: "no-store",
         });
         if (!response.ok) throw new Error(String(response.status));

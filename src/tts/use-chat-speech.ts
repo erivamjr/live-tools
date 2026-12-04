@@ -1,3 +1,4 @@
+import { apiFetch } from "../api";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Activity } from "../../shared/live";
 import { geminiVoices, type GeminiVoice } from "../../shared/gemini-voices";
@@ -64,7 +65,7 @@ export function useChatSpeech() {
 
   useEffect(() => {
     const controller = new AbortController();
-    void fetch("/api/speech", { signal: controller.signal }).then((response) => response.json()).then((data) => {
+    void apiFetch("/api/speech", { signal: controller.signal }).then((response) => response.json()).then((data) => {
       windowsAvailable.current = data.windows === true;
       setWindowsVoice(windowsAvailable.current);
     }).catch(() => {});
@@ -109,7 +110,7 @@ export function useChatSpeech() {
     function speakOnWindows() {
       const controller = new AbortController();
       request.current = controller;
-      void fetch("/api/speech", {
+      void apiFetch("/api/speech", {
         method: "POST", headers: { "Content-Type": "application/json" }, signal: controller.signal,
         body: JSON.stringify({ text: item.text, rate: config.current.rate, volume: config.current.volume }),
       }).then((response) => {
@@ -135,7 +136,7 @@ export function useChatSpeech() {
         const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(90000)]);
         function stopAudio() { playback?.pause(); }
         try {
-          const response = await fetch(item.previewVoice ? "/api/speech/gemini" : "/api/speech/gemini/chat", {
+          const response = await apiFetch(item.previewVoice ? "/api/speech/gemini" : "/api/speech/gemini/chat", {
             method: "POST", headers: { "Content-Type": "application/json" }, signal,
             body: JSON.stringify({ voice: google, text: item.text }),
           });

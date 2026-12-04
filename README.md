@@ -1,5 +1,19 @@
 # ERLMatador Live Tools
 
+## Render + Netlify
+
+No Render, use Node.js 24, build `npm ci && npm run build`, start `npm start` e health check `/health`. Configure:
+
+- `DATABASE_URL` com o Transaction pooler do Supabase.
+- `GEMINI_API_KEY` com a chave do Google.
+- `ALLOWED_ORIGINS=https://livetools.netlify.app`.
+- `APP_PASSWORD` com uma senha longa e exclusiva para o painel.
+- `NODE_VERSION=24`.
+
+No Netlify, adicione `VITE_API_URL` com a URL HTTPS do serviço Render e refaça o deploy. Essa variável contém apenas o endereço público da API. A senha do painel é solicitada na interface e fica na sessão da aba. As credenciais do banco e do Gemini ficam no servidor.
+
+A URL gerada pelo menu Overlay inclui uma chave restrita aos alertas. Ao trocar `APP_PASSWORD`, gere a URL novamente. A voz nativa do Windows requer a execução local do servidor. O plano gratuito do Render pode suspender o serviço por inatividade.
+
 ## Supabase / PostgreSQL
 
 Configure `DATABASE_URL` no `.env` com a URI do Transaction pooler. Para migrações, use `DIRECT_URL` com a URI do Session pooler. As credenciais ficam no servidor.

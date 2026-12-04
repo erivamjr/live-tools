@@ -1,3 +1,4 @@
+import { apiFetch } from "./api";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { eventLabels, eventTypes, type EventType } from "../shared/live";
@@ -17,7 +18,7 @@ function useHistoryPage<T>(url: string, refresh: number, poll: boolean) {
       if (running) return;
       running = true;
       try {
-        const response = await fetch(url, { signal: controller.signal, cache: "no-store" });
+        const response = await apiFetch(url, { signal: controller.signal, cache: "no-store" });
         if (!response.ok) throw new Error();
         const data: HistoryPage<T> = await response.json();
         if (!controller.signal.aborted) setResult({ url, data });

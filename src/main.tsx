@@ -1,7 +1,9 @@
+import { AccessPanel } from "./access-panel";
+import { apiFetch } from "./api";
 import { createRoot } from "react-dom/client";
 import { useEffect, useState } from "react";
 import { Activity as Pulse, ArrowDown, FlaskConical, Gamepad2, Gift, Heart, MessageCircle, Radio, Share2, Unplug, UserPlus, Zap } from "lucide-react";
-import { io } from "socket.io-client";
+import { connectSocket } from "./api";
 import { Button } from "@/components/ui/button";
 import { SectionMenu } from "@/components/section-menu";
 import { ACCOUNT, eventLabels, eventTypes, type Activity, type Dashboard } from "../shared/live";
@@ -43,7 +45,7 @@ function App() {
   const { countEvent } = goals;
 
   useEffect(() => {
-    const socket = io();
+    const socket = connectSocket();
     socket.on("connect", () => { setOnline(true); setGiftRevision((revision) => revision + 1); setConnectionRevision((revision) => revision + 1); });
     socket.on("disconnect", () => setOnline(false));
     socket.on("dashboard", (data: Dashboard) => setDashboard(data));
@@ -68,7 +70,7 @@ function App() {
     setPending(true);
     setError("");
     try {
-      const response = await fetch(`/api/${path}`, {
+      const response = await apiFetch(`/api/${path}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(type ? { type } : {}),
@@ -93,7 +95,7 @@ function App() {
       <header className="topbar">
         <div className="shell topbar-inner">
           <div className="brand"><span className="brand-icon"><Gamepad2 size={23} /></span><div><strong>ERLMatador</strong><span>LIVE TOOLS</span></div></div>
-          <div className="local"><i data-online={online} />{online ? "Servidor local online" : "Servidor local indisponível"}</div>
+          <div className="local"><i data-online={online} />{online ? "Servidor online" : "Servidor indisponível"}</div>
         </div>
       </header>
       <main className="shell">
@@ -110,7 +112,7 @@ function App() {
           <span className="connection-icon"><Radio size={27} /></span>
           <div className="connection-copy">
             <div className="connection-heading"><h2 id="connection-title">@{ACCOUNT}</h2><span className="status" data-state={online ? status.state : "idle"}>{online ? statusLabel[status.state] : "Sem servidor"}</span></div>
-            <p aria-live="polite">{online ? status.detail : "Inicie ou verifique o servidor local."}</p>
+            <p aria-live="polite">{online ? status.detail : "Aguardando conexão com o servidor…"}</p>
           </div>
           {status.state === "live" || status.state === "connecting"
             ? <Button disabled={!online || pending} variant="outline" onClick={() => void command("disconnect")}><Unplug size={17} /> Desconectar</Button>
@@ -178,4 +180,4 @@ if (overlay) {
   document.documentElement.classList.add("live-overlay");
   document.documentElement.dataset.position = params.get("posicao") ?? "centro";
 }
-createRoot(document.getElementById("root")!).render(overlay ? <LiveOverlay /> : <App />);
+createRoot(document.getElementById("root")!).render(overlay ? <LiveOverlay /> : <AccessPanel><App /></AccessPanel>);

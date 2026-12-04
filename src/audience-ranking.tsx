@@ -1,3 +1,4 @@
+import { apiFetch } from "./api";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { rankingPeriods, type RankingPeriod } from "../shared/ranking";
@@ -22,7 +23,7 @@ export function AudienceRanking({ revision, mode }: { revision: number; mode: ke
     const controller = new AbortController();
     async function load() {
       try {
-        const response = await fetch(`/api/rankings/${mode}?period=${period}`, { signal: controller.signal, cache: "no-store" });
+        const response = await apiFetch(`/api/rankings/${mode}?period=${period}`, { signal: controller.signal, cache: "no-store" });
         if (!response.ok) throw new Error();
         const rows: Row[] = await response.json();
         if (!controller.signal.aborted) setResult({ period, rows });

@@ -1,3 +1,4 @@
+import { apiFetch } from "../api";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { geminiVoices, type GeminiVoice } from "../../shared/gemini-voices";
@@ -21,7 +22,7 @@ export function GeminiPreview({ volume, rate }: { volume: number; rate: number }
     setSample(undefined);
     setUrl("");
     try {
-      const response = await fetch("/api/speech/gemini", {
+      const response = await apiFetch("/api/speech/gemini", {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ voice }),
       });
       if (!response.ok) {

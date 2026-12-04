@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Gift, Heart, Share2, UserPlus } from "lucide-react";
-import { io } from "socket.io-client";
+import { apiFetch, connectSocket } from "./api";
 import { Button } from "@/components/ui/button";
 import { SectionMenu } from "@/components/section-menu";
 import { eventLabels, type Activity, type EventType } from "../shared/live";
@@ -172,6 +172,16 @@ export function OverlayPanel({ rules, canTest, test }: {
 }) {
   const [copied, setCopied] = useState("");
   const [position, setPosition] = useState("centro");
+  const [overlayToken, setOverlayToken] = useState<string>();
+  useEffect(() => {
+    const controller = new AbortController();
+    void apiFetch("/api/overlay-key", { signal: controller.signal }).then(async (response) => {
+      if (!response.ok) throw new Error();
+      const data = await response.json();
+      setOverlayToken(data.token);
+    }).catch(() => {});
+    return () => controller.abort();
+  }, []);
   const url = new URL("/", window.location.origin);
   url.searchParams.set("overlay", "alerts");
   if (position !== "centro") url.searchParams.set("posicao", position);
@@ -194,7 +204,9 @@ export function OverlayPanel({ rules, canTest, test }: {
     }
   }
   const studioUrl = new URL(url.href);
-  studioUrl.hash = "tiktok.studio";
+  studioUrl.hash = new URLSearchParams({ key: overlayToken ?? "", studio: "tiktok.studio" }).toString();
+  const previewUrl = new URL(studioUrl.href);
+  previewUrl.searchParams.set("silencioso", "1");
   return <section className="surface panel" aria-labelledby="overlay-title">
     <div className="panel-heading"><div><h2 id="overlay-title">Overlay para o LIVE Studio</h2><p>Cole a URL na fonte Link da sua cena.</p></div></div>
     <div className="overlay-link">
@@ -209,14 +221,14 @@ export function OverlayPanel({ rules, canTest, test }: {
         <input readOnly value={studioUrl.href} onFocus={(event) => event.target.select()} />
       </label>
       <div className="speech-actions">
-        <Button onClick={() => void copy()}>Copiar URL para o LIVE Studio</Button>
-        <a className="overlay-preview" href={url.href} target="_blank" rel="noreferrer">Abrir overlay</a>
+        <Button disabled={overlayToken === undefined} onClick={() => void copy()}>Copiar URL para o LIVE Studio</Button>
+        {overlayToken !== undefined && <a className="overlay-preview" href={studioUrl.href} target="_blank" rel="noreferrer">Abrir overlay</a>}
       </div>
       <p className="speech-note">Ao mudar os alertas ou a posição, atualize a URL no LIVE Studio. A reprodução automática depende da fonte aceitar áudio.</p>
       <p className="speech-note" role="status">{copied === studioUrl.href ? "URL copiada." : copied === "manual" ? "Selecione e copie a URL acima." : ""}</p>
     </div>
     <h3 className="overlay-preview-title">Prévia da fonte</h3>
-    <iframe className="overlay-frame" title="Prévia do overlay transparente" src={url.href + "&silencioso=1"} />
+    {overlayToken !== undefined && <iframe className="overlay-frame" title="Prévia do overlay transparente" src={previewUrl.href} />}
     <div className="speech-actions">
       {types.map((type) => <Button key={type} variant="outline" disabled={!canTest || !rules[type].enabled}
         onClick={() => test(type)}>{eventLabels[type]}</Button>)}
@@ -250,7 +262,7 @@ export function LiveOverlay() {
     return () => { active = false; };
   }, [current, silent]);
   useEffect(() => {
-    const socket = io();
+    const socket = connectSocket(true);
     socket.on("activity", ({ activity }: { activity: Activity }) => enqueueAlert(activity));
     return () => { socket.disconnect(); };
   }, [enqueueAlert]);

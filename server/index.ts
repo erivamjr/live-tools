@@ -3,6 +3,7 @@ import { spawn } from "node:child_process";
 import { createServer } from "node:http";
 import { fileURLToPath } from "node:url";
 import { createDatabase } from "./database";
+import { cloud, protectedAccess, adminAccess, overlayAccess, overlayKey } from "./access";
 import { Server } from "socket.io";
 import { ControlEvent, fetchRoomInfoFromApiLiveRoute, TikTokLiveConnection, UserOfflineError, WebcastEvent } from "tiktok-live-connector";
 import { ACCOUNT, eventTypes, type Activity, type ConnectionStatus, type Dashboard, type EventType } from "../shared/live";
@@ -14,12 +15,23 @@ import { addLiveHistory } from "./live-history";
 import { getAudienceRanking } from "./audience-ranking";
 import { rankingMetrics, rankingPeriods, validDate, type RankingMetric, type RankingPeriod } from "../shared/ranking";
 
+if (cloud && (!process.env.APP_PASSWORD || !process.env.DATABASE_URL)) {
+  throw new Error("Configure APP_PASSWORD and DATABASE_URL before starting the hosted server.");
+}
 const db = createDatabase();
 const app = express();
 const server = createServer(app);
 const origins = new Set(["http://127.0.0.1:5173", "http://127.0.0.1:4173"]);
+for (const origin of (process.env.ALLOWED_ORIGINS ?? "").split(",").filter(Boolean)) origins.add(new URL(origin.trim()).origin);
+if (process.env.RENDER_EXTERNAL_URL) origins.add(new URL(process.env.RENDER_EXTERNAL_URL).origin);
 const io = new Server(server, {
+  cors: { origin: [...origins], methods: ["GET", "POST"] },
   allowRequest: (request, done) => done(null, !request.headers.origin || origins.has(request.headers.origin)),
+});
+io.use((socket, next) => {
+  if (adminAccess(socket.handshake.auth.token)) socket.data.admin = true;
+  else if (!overlayAccess(socket.handshake.auth.overlayToken)) return next(new Error("Acesso não autorizado."));
+  next();
 });
 
 const initialStatus: ConnectionStatus = { state: "idle", detail: "Conecte-se quando sua transmissão estiver no ar." };
@@ -35,13 +47,14 @@ let shuttingDown = false;
 
 function status(state: ConnectionStatus["state"], detail: string) {
   dashboard.status = { state, detail };
-  io.emit("dashboard", dashboard);
+  io.to("admin").emit("dashboard", dashboard);
 }
 
 function publish(activity: Activity) {
   dashboard.activity = [activity, ...dashboard.activity].slice(0, 40);
   dashboard.counts[activity.source] += 1;
-  io.emit("activity", { activity, counts: dashboard.counts });
+  io.to("admin").emit("activity", { activity, counts: dashboard.counts });
+  if (activity.type !== "chat") io.to("overlay").emit("activity", { activity });
 }
 
 function close(run: LiveRun, next: ConnectionStatus) {
@@ -141,9 +154,19 @@ function connect() {
 }
 
 app.disable("x-powered-by");
+app.get("/health", (_req, res) => res.json({ ok: true }));
 app.use((req, res, next) => {
+  const origin = req.headers.origin;
+  if (origin && !origins.has(origin)) return void res.sendStatus(403);
+  if (origin) {
+    res.set("Access-Control-Allow-Origin", origin);
+    res.vary("Origin");
+    res.set("Access-Control-Allow-Headers", "Authorization, Content-Type");
+    res.set("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+  }
+  if (req.method === "OPTIONS") return void res.sendStatus(204);
   const host = req.headers.host ?? "";
-  if (!/^(127\.0\.0\.1|localhost)(:4173|:5173)?$/.test(host)) {
+  if (!cloud && !/^(127\.0\.0\.1|localhost)(:4173|:5173)?$/.test(host)) {
     res.sendStatus(403);
     return;
   }
@@ -154,6 +177,14 @@ app.use((req, res, next) => {
   next();
 });
 app.use(express.json({ limit: "8kb" }));
+app.get("/api/auth/status", (_req, res) => res.json({ protected: protectedAccess }));
+app.use("/api", (req, res, next) => {
+  if (!adminAccess(req.headers.authorization?.replace(/^Bearer /, ""))) return void res.sendStatus(401);
+  res.set("Cache-Control", "no-store");
+  next();
+});
+app.get("/api/auth", (_req, res) => res.json({ ok: true }));
+app.get("/api/overlay-key", (_req, res) => res.json({ token: overlayKey() }));
 addWindowsSpeech(app);
 addGeminiSpeech(app);
 app.get("/api/dashboard", (_req, res) => res.json(dashboard));
@@ -215,10 +246,15 @@ app.post("/api/simulate", (req, res) => {
   res.sendStatus(202);
 });
 app.use(express.static(fileURLToPath(new URL("../dist", import.meta.url))));
-io.on("connection", (socket) => socket.emit("dashboard", dashboard));
+io.on("connection", (socket) => {
+  if (socket.data.admin) {
+    socket.join("admin");
+    socket.emit("dashboard", dashboard);
+  } else socket.join("overlay");
+});
 
 await db.$connect();
-server.listen(4173, "127.0.0.1", () => {
+server.listen(Number(process.env.PORT ?? 4173), cloud ? "0.0.0.0" : "127.0.0.1", () => {
   const url = "http://127.0.0.1:4173";
   console.log(`Painel ERLMatador em ${url}`);
   if (process.platform === "win32" && process.argv.includes("--open")) {

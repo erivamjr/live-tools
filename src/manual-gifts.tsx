@@ -1,3 +1,4 @@
+import { apiFetch } from "./api";
 import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import type { ManualGiftEntry } from "../shared/ranking";
@@ -17,7 +18,7 @@ export function ManualGifts({ onChange }: { onChange: () => void }) {
 
   useEffect(() => {
     const controller = new AbortController();
-    void fetch(`/api/manual-gifts?page=${page}`, { signal: controller.signal, cache: "no-store" }).then(async (response) => {
+    void apiFetch(`/api/manual-gifts?page=${page}`, { signal: controller.signal, cache: "no-store" }).then(async (response) => {
       if (!response.ok) throw new Error();
       const result = await response.json();
       if (controller.signal.aborted) return;
@@ -34,7 +35,7 @@ export function ManualGifts({ onChange }: { onChange: () => void }) {
     setError("");
     setMessage("");
     try {
-      const response = await fetch(`/api/manual-gifts${path}`, {
+      const response = await apiFetch(`/api/manual-gifts${path}`, {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body ?? {}),
       });
       if (!response.ok) {
