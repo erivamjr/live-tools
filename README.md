@@ -1,5 +1,15 @@
 # ERLMatador Live Tools
 
+## Supabase / PostgreSQL
+
+Configure `DATABASE_URL` no `.env` com a URI do Transaction pooler. Para migrações, use `DIRECT_URL` com a URI do Session pooler. As credenciais ficam no servidor.
+
+- `npm.cmd run setup` gera os clientes SQLite e PostgreSQL.
+- `npm.cmd run db:deploy` aplica as migrações em PostgreSQL.
+- `npm.cmd run db:import` importa o SQLite para um destino vazio e compara os rankings.
+
+Com `DATABASE_URL` configurada, o servidor utiliza PostgreSQL. Sem ela, utiliza SQLite. Antes da importação, encerre a captura e faça backup do SQLite. Os IDs, horários e lançamentos são preservados. As tabelas PostgreSQL têm RLS ativado e acesso de dados restrito ao servidor.
+
 Painel local para acompanhar a live pública de **@erlmatador** e simular eventos. A interface roda no navegador e o servidor escuta somente no endereço de loopback do Windows.
 
 ## Iniciar no Windows

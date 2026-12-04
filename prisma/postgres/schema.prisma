@@ -1,0 +1,47 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../../server/generated/postgres"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model LiveSession {
+  id        String    @id @default(cuid())
+  roomId    String @map("roomid")
+  account   String
+  startedAt DateTime  @default(now()) @map("startedat")
+  endedAt   DateTime? @map("endedat")
+  events    LiveEvent[]
+  @@map("livesession")
+}
+
+model LiveEvent {
+  id            String      @id @default(cuid())
+  sessionId     String @map("sessionid")
+  session       LiveSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  platformId    String? @map("platformid")
+  type          String
+  user          String
+  userId        String? @map("userid")
+  message       String
+  quantity      Int?
+  diamonds      Int?
+  receivedAt    DateTime    @default(now()) @map("receivedat")
+
+  @@unique([sessionId, platformId, type])
+  @@index([sessionId, receivedAt])
+  @@map("liveevent")
+}
+
+model ManualGift {
+  id         String @id @default(cuid())
+  user       String
+  quantity   Int
+  diamonds   Int?
+  occurredOn String @map("occurredon")
+
+  @@index([occurredOn, id])
+  @@map("manualgift")
+}

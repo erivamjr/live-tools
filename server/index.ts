@@ -2,8 +2,7 @@ import express from "express";
 import { spawn } from "node:child_process";
 import { createServer } from "node:http";
 import { fileURLToPath } from "node:url";
-import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
-import { Prisma, PrismaClient } from "./generated/prisma/client";
+import { createDatabase } from "./database";
 import { Server } from "socket.io";
 import { ControlEvent, fetchRoomInfoFromApiLiveRoute, TikTokLiveConnection, UserOfflineError, WebcastEvent } from "tiktok-live-connector";
 import { ACCOUNT, eventTypes, type Activity, type ConnectionStatus, type Dashboard, type EventType } from "../shared/live";
@@ -15,9 +14,7 @@ import { addLiveHistory } from "./live-history";
 import { getAudienceRanking } from "./audience-ranking";
 import { rankingMetrics, rankingPeriods, validDate, type RankingMetric, type RankingPeriod } from "../shared/ranking";
 
-const db = new PrismaClient({
-  adapter: new PrismaBetterSqlite3({ url: fileURLToPath(new URL("../prisma/live-tools.db", import.meta.url)) }),
-});
+const db = createDatabase();
 const app = express();
 const server = createServer(app);
 const origins = new Set(["http://127.0.0.1:5173", "http://127.0.0.1:4173"]);
@@ -83,7 +80,7 @@ function capture(run: LiveRun, type: EventType, payload: unknown) {
       receivedAt: saved.receivedAt.toISOString(), source: "tiktok",
     });
   }).catch((error: unknown) => {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") return;
+    if (error && typeof error === "object" && "code" in error && error.code === "P2002") return;
     console.error("Falha ao gravar evento no SQLite.");
     if (!run.closing) void close(run, { state: "error", detail: "Falha ao gravar eventos no SQLite. Verifique o banco e tente novamente." });
   });

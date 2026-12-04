@@ -3,3 +3,4 @@ dist/
 server/generated/
 .env
 prisma/*.db*
+prisma/backups/

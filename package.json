@@ -3,27 +3,33 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "engines": { "node": "^22.12.0 || ^24.0.0" },
+  "engines": {
+    "node": "^22.12.0 || ^24.0.0"
+  },
   "scripts": {
-    "setup": "prisma generate && prisma migrate deploy",
+    "setup": "prisma generate && prisma generate --config prisma.postgres.config.ts && prisma migrate deploy",
     "dev": "concurrently -k -n API,UI \"tsx watch server/index.ts\" \"vite\"",
     "build": "tsc --noEmit && vite build",
     "start": "tsx server/index.ts",
-    "test": "tsx --test server/*.test.ts src/tts/*.test.ts"
+    "test": "tsx --test server/*.test.ts src/tts/*.test.ts",
+    "db:deploy": "prisma migrate deploy --config prisma.postgres.config.ts",
+    "db:import": "tsx server/import-sqlite.ts"
   },
   "dependencies": {
     "@prisma/adapter-better-sqlite3": "7.10.1",
+    "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "7.10.1",
-    "clsx": "^2.1.1",
     "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
     "express": "^5.1.0",
     "lucide-react": "^0.468.0",
+    "pg": "^8.23.1",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "socket.io": "^4.8.1",
     "socket.io-client": "^4.8.1",
-    "tiktok-live-connector": "2.5.0",
     "tailwind-merge": "^3.0.0",
+    "tiktok-live-connector": "2.5.0",
     "tsx": "^4.20.0"
   },
   "devDependencies": {
