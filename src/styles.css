@@ -112,7 +112,7 @@ h1 { font-size: clamp(32px, 5vw, 50px); font-weight: 750; letter-spacing: -.05em
 .manual-delete { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block: 12px; }
 .ranking-table :is(th, td):nth-child(n+3) { text-align: right; font-variant-numeric: tabular-nums; }
 .overlay-preview-title { margin-top: 16px; font-size: 14px; font-weight: 700; }
-.overlay-frame { display: block; width: min(100%, 640px); height: 220px; margin-block: 8px 12px; border: 1px solid #40354f; border-radius: 12px; background: repeating-conic-gradient(#211b31 0% 25%, #171421 0% 50%) 0 0 / 22px 22px; }
+.overlay-frame { display: block; width: min(100%, 640px); height: 320px; margin-block: 8px 12px; border: 1px solid #40354f; border-radius: 12px; background: repeating-conic-gradient(#211b31 0% 25%, #171421 0% 50%) 0 0 / 22px 22px; }
 .live-overlay, .live-overlay body { background: transparent; overflow: hidden; min-width: 0; }
 .live-overlay .alert-display { inset: 0; width: auto; display: grid; place-items: center; padding: 12px; }
 .live-overlay[data-position=topo] .alert-display { align-items: start; }
@@ -126,6 +126,15 @@ h1 { font-size: clamp(32px, 5vw, 50px); font-weight: 750; letter-spacing: -.05em
 .live-alert small, .live-alert strong { display: block; }
 .live-alert small { color: var(--accent); font-weight: 700; }
 .live-alert p { color: #e0d4ee; font-size: 13px; }
+.live-overlay .live-alert[data-type=gift] { width: min(100%, 640px); gap: 20px; padding: 24px; }
+.live-overlay .live-alert[data-type=gift] .live-alert-icon { flex-basis: 110px; height: 110px; border-radius: 18px; }
+.live-overlay .live-alert[data-type=gift] .live-alert-icon svg { width: 78px; height: 78px; }
+.live-overlay .live-alert[data-type=gift] > div { min-width: 0; }
+.live-overlay .live-alert[data-type=gift] strong { font-size: 48px; line-height: 1.1; margin-block: 8px; }
+@media (max-width: 440px) {
+  .live-overlay .live-alert[data-type=gift] { flex-direction: column; text-align: center; padding: 16px; gap: 8px; }
+  .live-overlay .live-alert[data-type=gift] .live-alert-icon { flex-basis: auto; width: 110px; }
+}
 @keyframes alert-in { from { opacity: 0; transform: translateY(12px) scale(.94); } to { opacity: 1; transform: none; } }
 .live-alert[data-animation=suave] { animation-name: alert-fade; }
 .live-alert[data-animation=pulso] { animation: alert-pulse 380ms ease-out both; }
