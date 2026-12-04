@@ -3,6 +3,7 @@ import type { Activity } from "../../shared/live";
 export const defaults = {
   voice: "", rate: 1, volume: 1, blockLinks: true, readUser: false,
   blockedWords: "", blockedUsers: "", maxLength: 180, announcement: "{nome} disse: {mensagem}",
+  geminiVoice: "", useWindows: false, autoRead: true,
 };
 
 export type SpeechSettings = typeof defaults;

@@ -36,7 +36,7 @@ function App() {
   const [preview, setPreview] = useState<Activity>();
   const [giftRevision, setGiftRevision] = useState(0);
   const [connectionRevision, setConnectionRevision] = useState(0);
-  const reader = useChatSpeech();
+  const reader = useChatSpeech(dashboard.status.state === "live");
   const { enqueue } = reader;
   const alerts = useAlerts();
   useAlertSound(alerts.current);

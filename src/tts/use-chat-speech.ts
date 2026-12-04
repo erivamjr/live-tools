@@ -12,6 +12,9 @@ function loadSettings(): SpeechSettings {
     const saved = JSON.parse(localStorage.getItem(storageKey) ?? "{}");
     return {
       voice: typeof saved.voice === "string" ? saved.voice : defaults.voice,
+      geminiVoice: geminiVoices.find((name) => name === saved.geminiVoice) ?? "",
+      useWindows: saved.useWindows === true,
+      autoRead: saved.autoRead !== false,
       rate: saved.rate >= 0.5 && saved.rate <= 2 ? Number(saved.rate) : defaults.rate,
       volume: saved.volume >= 0 && saved.volume <= 1 && saved.volume !== null ? Number(saved.volume) : defaults.volume,
       maxLength: saved.maxLength >= 30 && saved.maxLength <= 300 ? Number(saved.maxLength) : defaults.maxLength,
@@ -29,17 +32,17 @@ function loadSettings(): SpeechSettings {
 type Item = { id: string; text: string; event?: Activity; previewVoice?: GeminiVoice };
 const synth = typeof window !== "undefined" ? window.speechSynthesis : undefined;
 
-export function useChatSpeech() {
+export function useChatSpeech(connected = false) {
   const [settings, setSettings] = useState(loadSettings);
   const config = useRef(settings);
   const voicesRef = useRef<SpeechSynthesisVoice[]>([]);
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
   const [windowsVoice, setWindowsVoice] = useState(false);
-  const [useWindows, setUseWindows] = useState(false);
+  const [useWindows, setUseWindows] = useState(settings.useWindows);
   const windowsAvailable = useRef(false);
-  const preferWindows = useRef(false);
-  const [geminiVoice, setGeminiVoice] = useState<GeminiVoice | "">("");
-  const gemini = useRef<GeminiVoice | "">("");
+  const preferWindows = useRef(settings.useWindows);
+  const [geminiVoice, setGeminiVoice] = useState<GeminiVoice | "">(settings.geminiVoice as GeminiVoice | "");
+  const gemini = useRef<GeminiVoice | "">(settings.geminiVoice as GeminiVoice | "");
   const retryAt = useRef(0);
   const quotaDelay = useRef(60);
   const [geminiStatus, setGeminiStatus] = useState("");
@@ -62,6 +65,14 @@ export function useChatSpeech() {
       synth?.cancel();
     }
   }, []);
+
+  useEffect(() => {
+    if (connected && config.current.autoRead) {
+      enabledRef.current = true;
+      setEnabled(true);
+      setError("");
+    }
+  }, [connected]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -255,6 +266,7 @@ export function useChatSpeech() {
   function test(enable = false) {
     if ((!gemini.current && !voicesRef.current.length && !windowsAvailable.current) || waiting.current.length >= queueLimit) return;
     if (enable) {
+      update("autoRead", true);
       enabledRef.current = true;
       setEnabled(true);
     }
@@ -268,6 +280,7 @@ export function useChatSpeech() {
   }
 
   function disable() {
+    update("autoRead", false);
     enabledRef.current = false;
     setEnabled(false);
     clear();
@@ -301,11 +314,13 @@ export function useChatSpeech() {
   }
 
   function selectWindows(value: boolean) {
+    update("useWindows", value);
     preferWindows.current = value;
     setUseWindows(value);
   }
   function selectGemini(value: string) {
     const voice = geminiVoices.find((name) => name === value) ?? "";
+    update("geminiVoice", voice);
     gemini.current = voice;
     retryAt.current = 0;
     quotaDelay.current = 60;
