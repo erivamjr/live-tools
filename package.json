@@ -9,7 +9,7 @@
   "scripts": {
     "setup": "prisma generate && prisma generate --config prisma.postgres.config.ts && prisma migrate deploy",
     "dev": "concurrently -k -n API,UI \"tsx watch server/index.ts\" \"vite\"",
-    "build": "tsc --noEmit && vite build",
+    "build": "prisma generate && prisma generate --config prisma.postgres.config.ts && tsc --noEmit && vite build",
     "start": "tsx server/index.ts",
     "test": "tsx --test server/*.test.ts src/tts/*.test.ts",
     "db:deploy": "prisma migrate deploy --config prisma.postgres.config.ts",
