@@ -114,7 +114,7 @@ h1 { font-size: clamp(32px, 5vw, 50px); font-weight: 750; letter-spacing: -.05em
 .overlay-preview-title { margin-top: 16px; font-size: 14px; font-weight: 700; }
 .overlay-frame { display: block; width: min(100%, 640px); height: 320px; margin-block: 8px 12px; border: 1px solid #40354f; border-radius: 12px; background: repeating-conic-gradient(#211b31 0% 25%, #171421 0% 50%) 0 0 / 22px 22px; }
 .live-overlay, .live-overlay body { background: transparent; overflow: hidden; min-width: 0; }
-.live-overlay .alert-display { inset: 0; width: auto; display: grid; place-items: center; padding: 12px; container-type: inline-size; }
+.live-overlay .alert-display { inset: 0; width: auto; display: grid; place-items: center; padding: 12px; container-type: size; }
 .live-overlay[data-position=topo] .alert-display { align-items: start; }
 .live-overlay[data-position=base] .alert-display { align-items: end; }
 .live-overlay .live-alert { width: min(100%, 360px); }
@@ -126,13 +126,13 @@ h1 { font-size: clamp(32px, 5vw, 50px); font-weight: 750; letter-spacing: -.05em
 .live-alert small, .live-alert strong { display: block; }
 .live-alert small { color: var(--accent); font-weight: 700; }
 .live-alert p { color: #e0d4ee; font-size: 13px; }
-.live-overlay .live-alert[data-type=gift] { width: 100%; gap: 3cqw; padding: 3cqw; border-radius: 2cqw; }
-.live-overlay .live-alert[data-type=gift] .live-alert-icon { flex: 0 0 18cqw; width: 18cqw; height: 18cqw; border-radius: 3cqw; }
-.live-overlay .live-alert[data-type=gift] .live-alert-icon svg { width: 13cqw; height: 13cqw; }
+.live-overlay .live-alert[data-type=gift] { width: 100%; flex-direction: column; text-align: center; gap: min(2cqw, 2cqh); padding: min(3cqw, 3cqh); border-radius: 2cqw; }
+.live-overlay .live-alert[data-type=gift] .live-alert-icon { flex: 0 0 auto; width: min(32cqw, 36cqh); height: min(32cqw, 36cqh); border-radius: 4cqw; }
+.live-overlay .live-alert[data-type=gift] .live-alert-icon svg { width: min(26cqw, 30cqh); height: min(26cqw, 30cqh); }
 .live-overlay .live-alert[data-type=gift] > div { min-width: 0; }
-.live-overlay .live-alert[data-type=gift] strong { font-size: 8cqw; line-height: 1.1; margin-block: 1cqw; }
-.live-overlay .live-alert[data-type=gift] small { font-size: 2.8cqw; }
-.live-overlay .live-alert[data-type=gift] p { font-size: 3.2cqw; }
+.live-overlay .live-alert[data-type=gift] strong { font-size: min(12cqw, 16cqh); line-height: 1.1; margin-block: min(1cqw, 1cqh); }
+.live-overlay .live-alert[data-type=gift] small { font-size: min(3.5cqw, 5cqh); }
+.live-overlay .live-alert[data-type=gift] p { font-size: min(5cqw, 7cqh); }
 @keyframes alert-in { from { opacity: 0; transform: translateY(12px) scale(.94); } to { opacity: 1; transform: none; } }
 .live-alert[data-animation=suave] { animation-name: alert-fade; }
 .live-alert[data-animation=pulso] { animation: alert-pulse 380ms ease-out both; }
