@@ -71,10 +71,10 @@ export function RankingOverlayPanel() {
         {token !== undefined && <a href={url.href} target="_blank" rel="noreferrer">Abrir ranking</a>}
       </div>
       <p className="speech-note">Mês atual no horário de Brasília, incluindo lançamentos manuais e sem eventos simulados. Para premiar por valor, use Diamantes, a mesma classificação do painel. Ao mudar estas opções, copie o novo link para a fonte Link no LIVE Studio.</p>
-      <p className="speech-note">Sugestão de fonte: 480 × {170 + limit * 100} px.</p>
+      <p className="speech-note">Sugestão de fonte: 480 × {170 + limit * 120} px.</p>
       <p role="status">{notice}</p>
     </div>
-    {token !== undefined && <iframe className="overlay-frame" style={{ height: 170 + limit * 100 }} title="Prévia do ranking mensal" src={url.href} />}
+    {token !== undefined && <iframe className="overlay-frame" style={{ height: 170 + limit * 120 }} title="Prévia do ranking mensal" src={url.href} />}
   </section>;
 }
 
