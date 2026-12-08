@@ -1,13 +1,19 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { Trophy } from "lucide-react";
 import { apiBase, apiFetch } from "./api";
 import { Button } from "./components/ui/button";
 import { rankingMetrics, type GiftRank, type RankingMetric } from "../shared/ranking";
 
+function transparencyValue(value: string | null) {
+  if (value === null || value.trim() === "" || !Number.isFinite(Number(value))) return 50;
+  return Math.max(0, Math.min(100, Math.round(Number(value))));
+}
+
 export function RankingOverlayPanel() {
   const [limit, setLimit] = useState(() => Math.max(1, Math.min(10, Number(localStorage.getItem("ranking-overlay-limit")) || 5)));
   const [metric, setMetric] = useState<RankingMetric>(() => localStorage.getItem("ranking-overlay-metric") === "gifts" ? "gifts" : "diamonds");
   const [token, setToken] = useState<string>();
+  const [transparency, setTransparency] = useState(() => transparencyValue(localStorage.getItem("ranking-overlay-transparency")));
   const [notice, setNotice] = useState("");
   useEffect(() => {
     const controller = new AbortController();
@@ -20,9 +26,10 @@ export function RankingOverlayPanel() {
   useEffect(() => {
     localStorage.setItem("ranking-overlay-limit", String(limit));
     localStorage.setItem("ranking-overlay-metric", metric);
-  }, [limit, metric]);
+    localStorage.setItem("ranking-overlay-transparency", String(transparency));
+  }, [limit, metric, transparency]);
   const url = new URL("/", window.location.origin);
-  url.search = new URLSearchParams({ overlay: "ranking", limit: String(limit), metric }).toString();
+  url.search = new URLSearchParams({ overlay: "ranking", limit: String(limit), metric, transparency: String(transparency) }).toString();
   url.hash = new URLSearchParams({ key: token ?? "", studio: "tiktok.studio" }).toString();
   return <section className="surface panel">
     <div className="panel-heading"><div><h2>Overlay do ranking mensal</h2><p>Mostre os líderes do mês aos espectadores. Atualização automática a cada 15 segundos.</p></div></div>
@@ -36,6 +43,11 @@ export function RankingOverlayPanel() {
         <select value={metric} onChange={event => { setMetric(event.target.value as RankingMetric); setNotice(""); }}>
           {Object.entries(rankingMetrics).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select>
+      </label>
+      <label className="speech-field">Transparência do fundo: {transparency}%
+        <input type="range" min="0" max="100" step="1" value={transparency}
+          onChange={event => { setTransparency(Number(event.target.value)); setNotice(""); }} />
+        <span className="speech-note">0%: fundo sólido · 100%: sem fundo. Textos continuam visíveis.</span>
       </label>
       <label className="speech-field">URL do ranking<input readOnly value={token === undefined ? "" : url.href} onFocus={event => event.target.select()} /></label>
       <div className="speech-actions">
@@ -54,6 +66,7 @@ export function RankingOverlay() {
   const [data, setData] = useState<{ rows: GiftRank[]; month: string }>();
   const [failed, setFailed] = useState(false);
   const params = new URLSearchParams(location.search);
+  const backgroundOpacity = (100 - transparencyValue(params.get("transparency"))) / 100;
   const metric = params.get("metric") === "gifts" ? "gifts" : "diamonds";
   const limit = Math.max(1, Math.min(10, Math.trunc(Number(params.get("limit")) || 5)));
   useEffect(() => {
@@ -74,7 +87,7 @@ export function RankingOverlay() {
     void refresh();
     return () => { controller.abort(); clearTimeout(timer); };
   }, [limit, metric]);
-  return <section className="monthly-ranking" aria-label="Ranking mensal de presentes">
+  return <section className="monthly-ranking" style={{ "--ranking-background-opacity": backgroundOpacity } as CSSProperties} aria-label="Ranking mensal de presentes">
     <header><Trophy aria-hidden="true" /><div><small>ERLMATADOR · TOP {limit}</small><h1>Ranking de presentes</h1><p>{data?.month ?? "Este mês"}</p></div></header>
     {data && !failed && <ol>{data.rows.map((row, index) => <li key={row.key} data-place={index + 1}>
       <span className="ranking-place">{index + 1}</span><strong title={row.user}>{row.user}</strong>
