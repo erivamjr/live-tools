@@ -10,7 +10,7 @@ import { ACCOUNT, eventTypes, type Activity, type ConnectionStatus, type Dashboa
 import { normalize, simulate } from "./events";
 import { addWindowsSpeech } from "./windows-speech";
 import { addGeminiSpeech } from "./gemini-speech";
-import { getGiftRanking } from "./gift-ranking";
+import { getGiftRanking, getMonthlyGiftOverlay } from "./gift-ranking";
 import { addLiveHistory } from "./live-history";
 import { getAudienceRanking } from "./audience-ranking";
 import { rankingMetrics, rankingPeriods, validDate, type RankingMetric, type RankingPeriod } from "../shared/ranking";
@@ -178,6 +178,18 @@ app.use((req, res, next) => {
 });
 app.use(express.json({ limit: "8kb" }));
 app.get("/api/auth/status", (_req, res) => res.json({ protected: protectedAccess }));
+app.get("/api/overlay/gift-ranking", async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  if (!overlayAccess(req.headers.authorization?.replace(/^Bearer /, ""))) return void res.sendStatus(401);
+  const limit = Number(req.query.limit ?? 5);
+  const metric = req.query.metric ?? "diamonds";
+  if (!Number.isInteger(limit) || limit < 1 || limit > 10 || (metric !== "diamonds" && metric !== "gifts")) return void res.sendStatus(400);
+  try {
+    res.json(await getMonthlyGiftOverlay(db, limit, metric));
+  } catch {
+    res.status(503).json({ error: "Ranking temporariamente indisponível." });
+  }
+});
 app.use("/api", (req, res, next) => {
   if (!adminAccess(req.headers.authorization?.replace(/^Bearer /, ""))) return void res.sendStatus(401);
   res.set("Cache-Control", "no-store");

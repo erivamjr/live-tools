@@ -8,6 +8,14 @@ const calendar = new Intl.DateTimeFormat("en-CA", {
 });
 const offset = new Intl.DateTimeFormat("en", { timeZone: "America/Sao_Paulo", timeZoneName: "longOffset" });
 
+export async function getMonthlyGiftOverlay(db: PrismaClient, limit: number, metric: RankingMetric, now = new Date()) {
+  if (!Number.isInteger(limit) || limit < 1 || limit > 10 || (metric !== "diamonds" && metric !== "gifts")) throw new Error("Invalid overlay options");
+  return {
+    rows: (await getGiftRanking(db, "month", metric, now)).slice(0, limit),
+    month: new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", month: "long", year: "numeric" }).format(now),
+  };
+}
+
 function midnight(year: number, month: number, day: number) {
   const utc = Date.UTC(year, month, day);
   const zone = offset.formatToParts(new Date(utc + 12 * 3600000)).find((part) => part.type === "timeZoneName")?.value;

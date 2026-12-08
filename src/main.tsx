@@ -16,6 +16,7 @@ import { LiveHistory } from "./live-history";
 import { AudienceRanking } from "./audience-ranking";
 import { SimulatorSequence } from "./simulator-sequence";
 import "./styles.css";
+import { RankingOverlay, RankingOverlayPanel } from "./ranking-overlay";
 
 const icon = { chat: MessageCircle, gift: Gift, follow: UserPlus, like: Heart, share: Share2 };
 const statusLabel = { idle: "Desconectado", connecting: "Conectando", live: "Ao vivo", offline: "Fora do ar", error: "Falha na conexão" };
@@ -165,6 +166,7 @@ function App() {
         {section === "goals" && <AlertGoals goals={goals} />}
         {section === "overlay" && <OverlayPanel rules={alerts.rules} canTest={online && !pending}
           test={(type) => void command("simulate", type)} />}
+        {section === "overlay" && <RankingOverlayPanel />}
         {section === "ranking" && <GiftRanking revision={giftRevision} />}
         {section === "history" && <LiveHistory />}
         {(section === "likes" || section === "participation") && <AudienceRanking key={section} mode={section} revision={connectionRevision} />}
@@ -175,9 +177,10 @@ function App() {
 }
 
 const params = new URLSearchParams(window.location.search);
-const overlay = ["alerts", "gift"].includes(params.get("overlay") ?? "");
+const rankingOverlay = params.get("overlay") === "ranking";
+const overlay = rankingOverlay || ["alerts", "gift"].includes(params.get("overlay") ?? "");
 if (overlay) {
   document.documentElement.classList.add("live-overlay");
   document.documentElement.dataset.position = params.get("posicao") ?? "centro";
 }
-createRoot(document.getElementById("root")!).render(overlay ? <LiveOverlay /> : <AccessPanel><App /></AccessPanel>);
+createRoot(document.getElementById("root")!).render(rankingOverlay ? <RankingOverlay /> : overlay ? <LiveOverlay /> : <AccessPanel><App /></AccessPanel>);

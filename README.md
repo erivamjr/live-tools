@@ -89,6 +89,12 @@ O comando `setup` gera o Prisma Client e aplica a migração versionada em `pris
 
 ## Limitações da conexão
 
+### Overlay do ranking mensal
+
+No menu **Overlay**, use **Overlay do ranking mensal** para selecionar Top 1 a Top 10 (padrão Top 5), ordenar por Diamantes ou Quantidade de presentes e copiar a URL para uma fonte **Link** do TikTok LIVE Studio. O link é independente dos alertas, tem fundo externo transparente e dispensa login na fonte. Ele contém uma chave somente de leitura: compartilhe apenas onde deseja exibir o ranking.
+
+Os dados são consultados a cada 15 segundos, usam o mês atual de Brasília e mudam automaticamente na virada do mês. A consulta reutiliza o ranking do painel, incluindo lançamentos manuais e excluindo simulações. Se houver falha, a fonte mostra indisponibilidade e tenta novamente, sem apresentar valores antigos como atuais. O ranking depende dos eventos efetivamente capturados; não recupera presentes perdidos durante desconexões. Ao alterar quantidade ou classificação, atualize o link no Studio. Sugestão: largura de 480 px e altura de 500 px para Top 5, ou 830 px para Top 10.
+
 - O [TikTok-Live-Connector 2.5.0](https://github.com/zerodytrash/TikTok-Live-Connector/releases/tag/v2.5.0) é uma biblioteca não oficial. A captura anônima é de leitura e usa o nome público do perfil. A etapa não solicita senha, cookies privados ou tokens e não envia mensagens ao TikTok.
 - A conexão real exige internet e depende do TikTok e do serviço de assinatura Euler Stream usado pelo conector. Mudanças no protocolo, limites do provedor, restrições da sala e indisponibilidade podem impedir a conexão anônima. A aplicação local e seu simulador não exigem assinatura paga.
 - Eventos estão sujeitos a omissões e interrupções. A captura começa ao conectar, não recupera o intervalo perdido e requer uma nova tentativa manual após uma queda. Combos de presentes identificados são gravados no evento de encerramento do combo. Quantidades ausentes são mantidas em branco.

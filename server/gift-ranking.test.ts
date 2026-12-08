@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
 import { PrismaClient } from "./generated/prisma/client";
-import { getGiftRanking } from "./gift-ranking";
+import { getGiftRanking, getMonthlyGiftOverlay } from "./gift-ranking";
 import { getAudienceRanking } from "./audience-ranking";
 
 test("soma presentes capturados, respeita períodos de Brasília e alterna a classificação", async () => {
@@ -41,6 +41,16 @@ test("soma presentes capturados, respeita períodos de Brasília e alterna a cla
     assert.equal((await ranking()).length, 2);
     await db.manualGift.delete({ where: { id: manual.id } });
     assert.equal((await ranking())[0].diamonds, 70);
+    const monthly = await getMonthlyGiftOverlay(db, 1, "diamonds", now);
+    assert.deepEqual(monthly.rows, (await getGiftRanking(db, "month", "diamonds", now)).slice(0, 1));
+    assert.equal(monthly.month, "novembro de 2026");
+    for (let limit = 1; limit <= 10; limit++) {
+      assert.deepEqual((await getMonthlyGiftOverlay(db, limit, "gifts", now)).rows,
+        (await getGiftRanking(db, "month", "gifts", now)).slice(0, limit));
+    }
+    for (const limit of [0, 11, 1.5, NaN]) await assert.rejects(getMonthlyGiftOverlay(db, limit, "diamonds", now));
+    assert.equal((await getMonthlyGiftOverlay(db, 5, "diamonds", new Date("2026-12-01T02:59:59Z"))).rows.length, 3);
+    assert.deepEqual((await getMonthlyGiftOverlay(db, 5, "diamonds", new Date("2026-12-01T03:00:00Z"))).rows, []);
     await db.liveEvent.createMany({ data: [
       { ...gift, type: "like", quantity: 25, receivedAt: now },
       { ...gift, type: "like", quantity: null, receivedAt: now },
