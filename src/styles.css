@@ -13,8 +13,8 @@
 [data-place="1"] .ranking-place { color: #ffd878; }
 [data-place="2"] .ranking-place { color: #d9e2f5; }
 [data-place="3"] .ranking-place { color: #efb28c; }
-.monthly-ranking li strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: clamp(22px, 7vw, 36px); font-weight: 900; line-height: 1.15; color: #fff; text-shadow: 0 3px 5px #000, 0 0 10px #000; }
-.ranking-value { color: #83f6ff; font-size: clamp(26px, 6.7vw, 34px); font-weight: 900; line-height: 1.05; text-align: right; font-variant-numeric: tabular-nums; text-shadow: 0 3px 5px #000, 0 0 12px #22d3ee60; }
+.monthly-ranking li strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: clamp(22px, 7vw, 36px); font-weight: 900; line-height: 1.15; color: var(--ranking-name-color, #fff); text-shadow: 0 3px 5px #000, 0 0 10px #000; }
+.ranking-value { color: var(--ranking-score-color, #83f6ff); font-size: clamp(26px, 6.7vw, 34px); font-weight: 900; line-height: 1.05; text-align: right; font-variant-numeric: tabular-nums; text-shadow: 0 3px 5px #000, 0 0 12px #22d3ee60; }
 .ranking-value small { display: block; margin-top: 4px; font-size: 11px; line-height: 1.1; color: #ede5ff; font-weight: 650; text-shadow: 0 2px 3px #000; }
 .ranking-message { margin: 16px 0 0; text-align: center; color: #c9b7e2; font-size: 13px; }
 @media (prefers-reduced-motion: no-preference) { .monthly-ranking li { animation: ranking-enter .35s ease-out both; } }

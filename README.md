@@ -97,6 +97,8 @@ Os dados são consultados a cada 15 segundos, usam o mês atual de Brasília e m
 
 O controle **Transparência do fundo** vai de 0% (sólido) a 100% (sem preenchimento), com padrão de 50%. Ele mantém os textos visíveis, atualiza a prévia e salva a preferência neste navegador. Copie novamente a URL para aplicar a escolha no LIVE Studio. Links anteriores, sem esse parâmetro, continuam usando 50%.
 
+Os seletores **Cor dos nomes** e **Cor da pontuação** permitem escolher cores independentes, com prévia e preferência salva neste navegador. As cores são incluídas na URL: depois de escolher, copie o novo link para o LIVE Studio. Links anteriores mantêm nomes brancos e pontuação ciano.
+
 - O [TikTok-Live-Connector 2.5.0](https://github.com/zerodytrash/TikTok-Live-Connector/releases/tag/v2.5.0) é uma biblioteca não oficial. A captura anônima é de leitura e usa o nome público do perfil. A etapa não solicita senha, cookies privados ou tokens e não envia mensagens ao TikTok.
 - A conexão real exige internet e depende do TikTok e do serviço de assinatura Euler Stream usado pelo conector. Mudanças no protocolo, limites do provedor, restrições da sala e indisponibilidade podem impedir a conexão anônima. A aplicação local e seu simulador não exigem assinatura paga.
 - Eventos estão sujeitos a omissões e interrupções. A captura começa ao conectar, não recupera o intervalo perdido e requer uma nova tentativa manual após uma queda. Combos de presentes identificados são gravados no evento de encerramento do combo. Quantidades ausentes são mantidas em branco.

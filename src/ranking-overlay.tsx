@@ -9,12 +9,18 @@ function transparencyValue(value: string | null) {
   return Math.max(0, Math.min(100, Math.round(Number(value))));
 }
 
+function colorValue(value: string | null, fallback: string) {
+  return value && /^#[0-9a-f]{6}$/i.test(value) ? value : fallback;
+}
+
 export function RankingOverlayPanel() {
   const [limit, setLimit] = useState(() => Math.max(1, Math.min(10, Number(localStorage.getItem("ranking-overlay-limit")) || 5)));
   const [metric, setMetric] = useState<RankingMetric>(() => localStorage.getItem("ranking-overlay-metric") === "gifts" ? "gifts" : "diamonds");
   const [token, setToken] = useState<string>();
   const [transparency, setTransparency] = useState(() => transparencyValue(localStorage.getItem("ranking-overlay-transparency")));
   const [notice, setNotice] = useState("");
+  const [nameColor, setNameColor] = useState(() => colorValue(localStorage.getItem("ranking-overlay-name-color"), "#ffffff"));
+  const [scoreColor, setScoreColor] = useState(() => colorValue(localStorage.getItem("ranking-overlay-score-color"), "#83f6ff"));
   useEffect(() => {
     const controller = new AbortController();
     void apiFetch("/api/overlay-key", { signal: controller.signal }).then(async response => {
@@ -27,9 +33,11 @@ export function RankingOverlayPanel() {
     localStorage.setItem("ranking-overlay-limit", String(limit));
     localStorage.setItem("ranking-overlay-metric", metric);
     localStorage.setItem("ranking-overlay-transparency", String(transparency));
-  }, [limit, metric, transparency]);
+    localStorage.setItem("ranking-overlay-name-color", nameColor);
+    localStorage.setItem("ranking-overlay-score-color", scoreColor);
+  }, [limit, metric, transparency, nameColor, scoreColor]);
   const url = new URL("/", window.location.origin);
-  url.search = new URLSearchParams({ overlay: "ranking", limit: String(limit), metric, transparency: String(transparency) }).toString();
+  url.search = new URLSearchParams({ overlay: "ranking", limit: String(limit), metric, transparency: String(transparency), nameColor, scoreColor }).toString();
   url.hash = new URLSearchParams({ key: token ?? "", studio: "tiktok.studio" }).toString();
   return <section className="surface panel">
     <div className="panel-heading"><div><h2>Overlay do ranking mensal</h2><p>Mostre os líderes do mês aos espectadores. Atualização automática a cada 15 segundos.</p></div></div>
@@ -49,6 +57,14 @@ export function RankingOverlayPanel() {
           onChange={event => { setTransparency(Number(event.target.value)); setNotice(""); }} />
         <span className="speech-note">0%: fundo sólido · 100%: sem fundo. Textos continuam visíveis.</span>
       </label>
+      <div className="speech-actions">
+        <label className="speech-field">Cor dos nomes
+          <input type="color" value={nameColor} onChange={event => { setNameColor(event.target.value); setNotice(""); }} />
+        </label>
+        <label className="speech-field">Cor da pontuação
+          <input type="color" value={scoreColor} onChange={event => { setScoreColor(event.target.value); setNotice(""); }} />
+        </label>
+      </div>
       <label className="speech-field">URL do ranking<input readOnly value={token === undefined ? "" : url.href} onFocus={event => event.target.select()} /></label>
       <div className="speech-actions">
         <Button disabled={token === undefined} onClick={() => void navigator.clipboard.writeText(url.href).then(() => setNotice("URL copiada."), () => setNotice("Selecione e copie a URL acima."))}>Copiar URL do ranking</Button>
@@ -87,7 +103,11 @@ export function RankingOverlay() {
     void refresh();
     return () => { controller.abort(); clearTimeout(timer); };
   }, [limit, metric]);
-  return <section className="monthly-ranking" style={{ "--ranking-background-opacity": backgroundOpacity } as CSSProperties} aria-label="Ranking mensal de presentes">
+  return <section className="monthly-ranking" style={{
+    "--ranking-background-opacity": backgroundOpacity,
+    "--ranking-name-color": colorValue(params.get("nameColor"), "#ffffff"),
+    "--ranking-score-color": colorValue(params.get("scoreColor"), "#83f6ff"),
+  } as CSSProperties} aria-label="Ranking mensal de presentes">
     <header><Trophy aria-hidden="true" /><div><small>ERLMATADOR · TOP {limit}</small><h1>Ranking de presentes</h1><p>{data?.month ?? "Este mês"}</p></div></header>
     {data && !failed && <ol>{data.rows.map((row, index) => <li key={row.key} data-place={index + 1}>
       <span className="ranking-place">{index + 1}</span><strong title={row.user}>{row.user}</strong>
