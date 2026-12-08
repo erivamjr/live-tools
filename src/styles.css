@@ -7,15 +7,15 @@
 .monthly-ranking h1 { margin: 4px 0; font-size: clamp(24px, 7vw, 38px); font-weight: 900; line-height: 1.1; letter-spacing: -.025em; color: #fff; text-shadow: 0 2px 4px #000, 0 0 18px #a855f780; }
 .monthly-ranking header p { text-transform: capitalize; color: #d0b5fa; font-size: 14px; }
 .monthly-ranking ol { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
-.monthly-ranking li { display: flex; align-items: center; gap: 12px; padding: 10px 12px; min-height: 56px; border-radius: 12px; background: rgb(255 255 255 / calc(var(--ranking-background-opacity, .5) * .07)); border: 1px solid #ffffff0c; }
+.monthly-ranking li { display: flex; align-items: center; gap: 12px; padding: 10px 12px; min-height: 90px; border-radius: 12px; background: rgb(255 255 255 / calc(var(--ranking-background-opacity, .5) * .07)); border: 1px solid #ffffff0c; }
 .monthly-ranking li[data-place="1"] { background: linear-gradient(90deg, rgb(133 92 37 / calc(var(--ranking-background-opacity, .5) * .36)), rgb(112 54 204 / calc(var(--ranking-background-opacity, .5) * .5))); border-color: #ffce6555; }
-.ranking-place { font-size: 22px; font-weight: 800; color: #b799e8; min-width: 25px; text-align: center; }
+.ranking-place { font-size: 66px; font-weight: 900; line-height: 1; letter-spacing: -.06em; color: #cbb0ff; min-width: 76px; flex-shrink: 0; text-align: center; text-shadow: 0 3px 5px #000, 0 0 12px #a855f760; }
 [data-place="1"] .ranking-place { color: #ffd878; }
 [data-place="2"] .ranking-place { color: #d9e2f5; }
 [data-place="3"] .ranking-place { color: #efb28c; }
-.monthly-ranking li strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: clamp(18px, 5.5vw, 28px); font-weight: 850; line-height: 1.15; color: #fff; text-shadow: 0 2px 4px #000, 0 0 8px #000a; }
-.ranking-value { color: #67e8f9; font-size: 21px; font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; }
-.ranking-value small { display: block; font-size: 10px; color: #beb1d0; font-weight: 500; }
+.monthly-ranking li strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: clamp(22px, 7vw, 36px); font-weight: 900; line-height: 1.15; color: #fff; text-shadow: 0 3px 5px #000, 0 0 10px #000; }
+.ranking-value { color: #83f6ff; font-size: clamp(26px, 6.7vw, 34px); font-weight: 900; line-height: 1.05; text-align: right; font-variant-numeric: tabular-nums; text-shadow: 0 3px 5px #000, 0 0 12px #22d3ee60; }
+.ranking-value small { display: block; margin-top: 4px; font-size: 11px; line-height: 1.1; color: #ede5ff; font-weight: 650; text-shadow: 0 2px 3px #000; }
 .ranking-message { margin: 16px 0 0; text-align: center; color: #c9b7e2; font-size: 13px; }
 @media (prefers-reduced-motion: no-preference) { .monthly-ranking li { animation: ranking-enter .35s ease-out both; } }
 @keyframes ranking-enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
