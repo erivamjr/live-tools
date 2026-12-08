@@ -1,10 +1,10 @@
 @import "tailwindcss";
 
-.monthly-ranking { margin: 8px; padding: 22px; border: 1px solid #9462ee80; border-radius: 22px; background: linear-gradient(145deg, #211333ed, #101a29ed); color: #fff; box-shadow: 0 8px 28px #0005; }
+.monthly-ranking { margin: 8px; padding: 22px; border: 1px solid #9462ee80; border-radius: 22px; background: linear-gradient(145deg, rgb(33 19 51 / 50%), rgb(16 26 41 / 50%)); color: #fff; box-shadow: 0 8px 28px #0005; }
 .monthly-ranking header { display: flex; align-items: center; gap: 14px; margin-bottom: 20px; }
 .monthly-ranking header > svg { width: 38px; height: 38px; color: #67e8f9; flex-shrink: 0; }
 .monthly-ranking header small { color: #67e8f9; letter-spacing: .14em; font-size: 11px; font-weight: 700; }
-.monthly-ranking h1 { margin: 4px 0; font-size: clamp(18px, 5vw, 30px); letter-spacing: -.03em; }
+.monthly-ranking h1 { margin: 4px 0; font-size: clamp(24px, 7vw, 38px); font-weight: 900; line-height: 1.1; letter-spacing: -.025em; color: #fff; text-shadow: 0 2px 4px #000, 0 0 18px #a855f780; }
 .monthly-ranking header p { text-transform: capitalize; color: #d0b5fa; font-size: 14px; }
 .monthly-ranking ol { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
 .monthly-ranking li { display: flex; align-items: center; gap: 12px; padding: 10px 12px; min-height: 56px; border-radius: 12px; background: #ffffff09; border: 1px solid #ffffff0c; }
@@ -13,7 +13,7 @@
 [data-place="1"] .ranking-place { color: #ffd878; }
 [data-place="2"] .ranking-place { color: #d9e2f5; }
 [data-place="3"] .ranking-place { color: #efb28c; }
-.monthly-ranking li strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: clamp(14px, 4vw, 21px); }
+.monthly-ranking li strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: clamp(18px, 5.5vw, 28px); font-weight: 850; line-height: 1.15; color: #fff; text-shadow: 0 2px 4px #000, 0 0 8px #000a; }
 .ranking-value { color: #67e8f9; font-size: 21px; font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; }
 .ranking-value small { display: block; font-size: 10px; color: #beb1d0; font-weight: 500; }
 .ranking-message { margin: 16px 0 0; text-align: center; color: #c9b7e2; font-size: 13px; }
