@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Gift, Heart, Share2, UserPlus } from "lucide-react";
-import { apiFetch, connectSocket } from "./api";
+import { apiBase, apiFetch, connectSocket } from "./api";
 import { Button } from "@/components/ui/button";
 import { SectionMenu } from "@/components/section-menu";
 import { eventLabels, type Activity, type EventType } from "../shared/live";
@@ -10,7 +10,7 @@ const icons = { gift: Gift, follow: UserPlus, like: Heart, share: Share2 };
 const types = Object.keys(icons) as AlertType[];
 const storageKey = "erlmatador-alerts-v1";
 const animations = { entrada: "Deslizar", suave: "Aparecer", pulso: "Pulso", nenhuma: "Sem animação" };
-const tones = { nenhum: "Sem som", curto: "Toque curto", duplo: "Toque duplo" };
+const tones = { nenhum: "Sem som", curto: "Toque curto", duplo: "Toque duplo", vitoria: "Vitória", personalizado: "Áudio enviado" };
 const defaultRule = { enabled: true, seconds: 3, animation: "entrada" as keyof typeof animations,
   message: "{mensagem}", tone: "nenhum" as keyof typeof tones, volume: 50 };
 type Rule = typeof defaultRule;
@@ -33,7 +33,7 @@ function loadRules(): Rules {
   return Object.fromEntries(types.map((type) => {
     const rule = saved?.[type];
     return [type, {
-      ...appearance(rule?.animation, rule?.message, rule?.tone, rule?.volume),
+      ...appearance(rule?.animation, rule?.message, rule?.tone ?? (type === "gift" ? "curto" : undefined), rule?.volume),
       enabled: rule?.enabled !== false,
       seconds: typeof rule?.seconds === "number" && rule.seconds >= 2 && rule.seconds <= 6 ? rule.seconds : defaultRule.seconds,
     }];
@@ -90,7 +90,7 @@ async function enableAudio() {
 function playTone(rule: Rule) {
   if (!audio || audio.state !== "running" || rule.tone === "nenhum" || !rule.volume) return;
   const start = audio.currentTime;
-  const frequencies = rule.tone === "duplo" ? [523, 784] : [659];
+  const frequencies = rule.tone === "vitoria" ? [523, 659, 784, 1047] : rule.tone === "duplo" ? [523, 784] : [659];
   frequencies.forEach((frequency, index) => {
     const at = start + index * 0.12;
     const oscillator = audio!.createOscillator();
@@ -106,6 +106,25 @@ function playTone(rule: Rule) {
   });
 }
 
+let customPlayer: HTMLAudioElement | undefined;
+let customUrl: string | undefined;
+async function playAlertAudio(rule: Rule, overlay = false) {
+  if (rule.tone === "nenhum" || !rule.volume) return;
+  if (rule.tone !== "personalizado") { if (await enableAudio()) playTone(rule); return; }
+  try {
+    customPlayer?.pause();
+    if (customUrl) URL.revokeObjectURL(customUrl);
+    const response = overlay ? await fetch(apiBase + "/api/alert-audio/gift", {
+      headers: { Authorization: `Bearer ${new URLSearchParams(location.hash.slice(1)).get("key") ?? ""}` },
+    }) : await apiFetch("/api/alert-audio/gift");
+    if (!response.ok) throw new Error();
+    customUrl = URL.createObjectURL(await response.blob());
+    customPlayer = new Audio(customUrl);
+    customPlayer.volume = rule.volume / 100;
+    await customPlayer.play();
+  } catch { if (await enableAudio()) playTone({ ...rule, tone: "curto" }); }
+}
+
 const settingsSections = { animation: "Animação", message: "Mensagens", audio: "Áudio" };
 
 export function AlertsPanel({ rules, update, canTest, test }: {
@@ -116,6 +135,24 @@ export function AlertsPanel({ rules, update, canTest, test }: {
 }) {
   const [section, setSection] = useState<keyof typeof settingsSections>("animation");
   const [audioStatus, setAudioStatus] = useState("");
+  const [uploading, setUploading] = useState(false);
+  async function upload(file: File, rule: Rule) {
+    if (file.size > 1024 * 1024) { setAudioStatus("Use um áudio de até 1 MB."); return; }
+    setUploading(true);
+    try {
+      const content = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result).split(",")[1]);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+      const response = await apiFetch("/api/alert-audio/gift", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ content }) });
+      if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error ?? "Não foi possível enviar o áudio.");
+      update("gift", { ...rule, tone: "personalizado" });
+      setAudioStatus(`Áudio enviado: ${file.name}. Atualize o link do overlay para selecionar o áudio personalizado.`);
+    } catch (error) { setAudioStatus(error instanceof Error ? error.message : "Falha ao enviar áudio."); }
+    finally { setUploading(false); }
+  }
   return <section className="surface panel" aria-labelledby="alerts-title">
     <div className="panel-heading"><div><h2 id="alerts-title">Alertas da live</h2></div></div>
     <SectionMenu label="Configurações dos alertas" sections={settingsSections} selected={section} onSelect={setSection} />
@@ -148,9 +185,17 @@ export function AlertsPanel({ rules, update, canTest, test }: {
           {section === "audio" && <>
             <label className="speech-field">Som
               <select value={rule.tone} onChange={(e) => update(type, { ...rule, tone: e.target.value as Rule["tone"] })}>
-                {Object.entries(tones).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                {Object.entries(tones).filter(([key]) => type === "gift" || key !== "personalizado").map(([key, label]) => <option key={key} value={key}>{label}</option>)}
               </select>
             </label>
+            {type === "gift" && <label className="speech-field">Enviar som personalizado (MP3, WAV ou OGG, até 1 MB)
+              <input type="file" accept=".mp3,.wav,.ogg,audio/mpeg,audio/wav,audio/ogg" disabled={uploading} onChange={event => {
+                const file = event.target.files?.[0];
+                if (file) void upload(file, rule);
+                event.target.value = "";
+              }} />
+            </label>}
+            <Button variant="outline" disabled={uploading} onClick={() => void playAlertAudio(rule)}>Ouvir som</Button>
             <label>Volume · {rule.volume}%
               <input type="range" min={0} max={100} value={rule.volume} onChange={(e) => update(type, { ...rule, volume: e.target.valueAsNumber })} />
             </label>
@@ -244,7 +289,7 @@ function overlayRules(): Rules {
     const raw = params.get(giftOnly ? "duracao" : type);
     const seconds = Number(raw);
     return [type, {
-      ...appearance(params.get(`${type}-animation`), params.get(`${type}-message`), params.get(`${type}-tone`),
+      ...appearance(params.get(`${type}-animation`), params.get(`${type}-message`), params.get(`${type}-tone`) ?? (type === "gift" ? "curto" : undefined),
         params.has(`${type}-volume`) ? Number(params.get(`${type}-volume`)) : undefined),
       enabled: giftOnly ? type === "gift" : raw !== "0",
       seconds: Number.isInteger(seconds) && seconds >= 2 && seconds <= 6 ? seconds : defaultRule.seconds,
@@ -257,9 +302,7 @@ export function LiveOverlay() {
   const silent = new URLSearchParams(window.location.search).get("silencioso") === "1";
   useEffect(() => {
     if (!current || silent || current.rule.tone === "nenhum") return;
-    let active = true;
-    void enableAudio().then((ready) => { if (active && ready) playTone(current.rule); });
-    return () => { active = false; };
+    void playAlertAudio(current.rule, true);
   }, [current, silent]);
   useEffect(() => {
     const socket = connectSocket(true);
@@ -282,5 +325,5 @@ export function AlertDisplay({ alert }: { alert?: Alert }) {
 }
 
 export function useAlertSound(alert?: Alert) {
-  useEffect(() => { if (alert) playTone(alert.rule); }, [alert]);
+  useEffect(() => { if (alert) void playAlertAudio(alert.rule); }, [alert]);
 }

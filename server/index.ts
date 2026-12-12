@@ -11,6 +11,7 @@ import { normalize, simulate } from "./events";
 import { addWindowsSpeech } from "./windows-speech";
 import { addGeminiSpeech } from "./gemini-speech";
 import { getGiftRanking, getMonthlyGiftOverlay } from "./gift-ranking";
+import { addAlertAudio } from "./alert-audio";
 import { addLiveHistory } from "./live-history";
 import { getAudienceRanking } from "./audience-ranking";
 import { rankingMetrics, rankingPeriods, validDate, type RankingMetric, type RankingPeriod } from "../shared/ranking";
@@ -176,6 +177,7 @@ app.use((req, res, next) => {
   }
   next();
 });
+await addAlertAudio(app, db);
 app.use(express.json({ limit: "8kb" }));
 app.get("/api/auth/status", (_req, res) => res.json({ protected: protectedAccess }));
 app.get("/api/overlay/gift-ranking", async (req, res) => {

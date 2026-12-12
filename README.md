@@ -89,6 +89,14 @@ O comando `setup` gera o Prisma Client e aplica a migração versionada em `pris
 
 ## Limitações da conexão
 
+### Sons dos presentes
+
+Em **Alertas → Áudio → Presentes**, escolha **Toque curto**, **Toque duplo**, **Vitória** ou **Áudio enviado**. Use **Ouvir som** para testar e ajuste o volume. Novas configurações usam Toque curto para presentes; preferências existentes são mantidas. A opção Sem som e volume zero silenciam o alerta.
+
+Envie um arquivo MP3, WAV ou OGG de até 1 MB. Prefira sons curtos. Um arquivo por vez fica salvo no banco (tabela auxiliar `AlertAudio`, criada automaticamente), inclusive no Supabase, sem depender do disco temporário do Render. Um novo upload substitui o anterior. O envio exige acesso ao painel; a fonte pode apenas ler o áudio. Se o personalizado não puder ser carregado, o sistema tenta Toque curto. Um novo áudio interrompe o personalizado anterior para evitar sobreposição.
+
+Depois de escolher o som, copie novamente a URL em **Overlay** e atualize a fonte do LIVE Studio com **Ativar som** ligado. Para ouvir no painel, use **Habilitar som no painel**; navegadores podem bloquear reprodução automática sem interação. Evite reproduzir simultaneamente painel e fonte na captura para não duplicar o som. Combos usam o evento final capturado, não um toque por atualização parcial do combo.
+
 ### Overlay do ranking mensal
 
 No menu **Overlay**, use **Overlay do ranking mensal** para selecionar Top 1 a Top 10 (padrão Top 5), ordenar por Diamantes ou Quantidade de presentes e copiar a URL para uma fonte **Link** do TikTok LIVE Studio. O link é independente dos alertas, tem fundo externo transparente e dispensa login na fonte. Ele contém uma chave somente de leitura: compartilhe apenas onde deseja exibir o ranking.
