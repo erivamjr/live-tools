@@ -89,6 +89,12 @@ O comando `setup` gera o Prisma Client e aplica a migração versionada em `pris
 
 ## Limitações da conexão
 
+### Recuperação do leitor de chat
+
+Falhas de voz não desativam a leitura nem alteram a preferência salva. Se o Gemini falhar, o leitor tenta o Windows do servidor quando disponível, ou uma voz local em português do navegador do espectador que está operando o painel. Na hospedagem Linux do Render, a alternativa é a voz do navegador, não a síntese do Windows no servidor. Sem alternativa, a fila limitada a 20 mensagens aguarda a nova tentativa automática. Falhas temporárias aguardam 30 segundos; respostas de cota aguardam de 60 segundos até 15 minutos, aumentando o intervalo a cada falha. Não há garantia de recuperação enquanto a cota estiver esgotada.
+
+Se o navegador bloquear áudio, clique em **Testar voz** e confira a permissão de som do site. O aviso fica visível no painel; a leitura permanece ativa. Uma mensagem cuja voz local falha pode ser pulada para não travar as seguintes. **Desativar leitura** continua interrompendo a fila e as tentativas pendentes.
+
 ### Sons dos presentes
 
 Em **Alertas → Áudio → Presentes**, escolha **Toque curto**, **Toque duplo**, **Vitória** ou **Áudio enviado**. Use **Ouvir som** para testar e ajuste o volume. Novas configurações usam Toque curto para presentes; preferências existentes são mantidas. A opção Sem som e volume zero silenciam o alerta.

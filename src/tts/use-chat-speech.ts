@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Activity } from "../../shared/live";
 import { geminiVoices, type GeminiVoice } from "../../shared/gemini-voices";
 import { announce, defaults, queueLimit, speechText, type SpeechSettings } from "./filters";
+import { speechRecovery } from "./recovery";
 
 const storageKey = "erlmatador-chat-speech-v1";
 const sample = "Teste de voz. Bora buscar a próxima vitória!";
@@ -54,8 +55,11 @@ export function useChatSpeech(connected = false) {
   const waiting = useRef<Item[]>([]);
   const [current, setCurrent] = useState<Item>();
   const active = useRef<{ utterance: SpeechSynthesisUtterance; timer: number } | undefined>(undefined);
+  const recoveryTimer = useRef<number | undefined>(undefined);
 
   const cancel = useCallback(() => {
+    window.clearTimeout(recoveryTimer.current);
+    recoveryTimer.current = undefined;
     const controller = request.current;
     request.current = undefined;
     controller?.abort();
@@ -106,17 +110,26 @@ export function useChatSpeech(connected = false) {
     const useNative = windowsAvailable.current && (preferWindows.current || !voice);
     const usingFallback = Date.now() < retryAt.current;
     const google = waiting.current[0]?.previewVoice || (usingFallback ? "" : gemini.current);
-    if ((!google && !useNative && (!synth || !voice)) || !waiting.current.length) return;
+    function retryLater(delay: number) {
+      window.clearTimeout(recoveryTimer.current);
+      recoveryTimer.current = window.setTimeout(() => {
+        recoveryTimer.current = undefined;
+        if (enabledRef.current) playNext();
+      }, delay);
+    }
+    if (!waiting.current.length) return;
+    if (!google && !useNative && (!synth || !voice)) {
+      retryLater(Math.max(1000, retryAt.current - Date.now()));
+      return;
+    }
     const item = waiting.current[0];
     waiting.current = waiting.current.slice(1);
     setQueue(waiting.current);
     setCurrent(item);
     function fail(failure: string) {
-      enabledRef.current = false;
-      setEnabled(false);
-      waiting.current = [];
-      setQueue([]);
       setError(failure);
+      // A provider failure must not change the user's enabled preference.
+      retryLater(30000);
     }
     function speakOnWindows() {
       const controller = new AbortController();
@@ -129,6 +142,7 @@ export function useChatSpeech(connected = false) {
         if (request.current !== controller) return;
         request.current = undefined;
         setCurrent(undefined);
+        setError("");
         playNext();
       }).catch(() => {
         if (request.current !== controller) return;
@@ -177,6 +191,7 @@ export function useChatSpeech(connected = false) {
             setGeminiStatus("");
           }
           setCurrent(undefined);
+          setError("");
           playNext();
         } catch (cause) {
           if (request.current !== controller) return;
@@ -195,17 +210,19 @@ export function useChatSpeech(connected = false) {
             playNext();
             return;
           }
-          if (!windowsAvailable.current) {
-            setCurrent(undefined);
-            fail("Gemini indisponível e a voz nativa do Windows não está disponível.");
-            return;
-          }
-          const delay = status === 429 ? quotaDelay.current : 30;
-          if (status === 429) quotaDelay.current = Math.min(delay * 2, 900);
+          const { delay, nextQuotaDelay, fallback } = speechRecovery(status, quotaDelay.current, windowsAvailable.current, Boolean(synth && voicesRef.current.length));
+          quotaDelay.current = nextQuotaDelay;
           retryAt.current = Date.now() + delay * 1000;
           const detail = cause instanceof Error ? cause.message : "Falha no Gemini.";
-          setGeminiStatus(`${detail} Usando o Windows. O painel tenta ${google} na próxima mensagem após ${delay} s.`);
-          speakOnWindows();
+          setGeminiStatus(`${detail} ${fallback === "windows" ? "Usando o Windows." : fallback === "browser" ? "Usando a voz local do navegador." : "Aguardando para tentar novamente, sem desativar a leitura."} Nova tentativa do Google após ${delay} s.`);
+          if (fallback === "windows") speakOnWindows();
+          else {
+            setCurrent(undefined);
+            waiting.current = [item, ...waiting.current].slice(0, queueLimit);
+            setQueue(waiting.current);
+            if (fallback === "browser") playNext();
+            else retryLater(delay * 1000);
+          }
         } finally {
           signal.removeEventListener("abort", stopAudio);
           stopAudio();
@@ -241,6 +258,7 @@ export function useChatSpeech(connected = false) {
         }
         return;
       }
+      setError("");
       playNext();
     }
     utterance.onend = () => finish();
@@ -271,7 +289,7 @@ export function useChatSpeech(connected = false) {
       setEnabled(true);
     }
     setError("");
-    if (enable && gemini.current) return;
+    if (enable && gemini.current) { pump(); return; }
     const { readUser, announcement } = config.current;
     const text = readUser ? announce("Fulano", sample, announcement) : sample;
     waiting.current = [...waiting.current, { id: crypto.randomUUID(), text, previewVoice: gemini.current || undefined }];
@@ -326,6 +344,8 @@ export function useChatSpeech(connected = false) {
     quotaDelay.current = 60;
     setGeminiVoice(voice);
     setGeminiStatus("");
+    setError("");
+    if (enabledRef.current) pump();
   }
   return { settings, voices, supported: Boolean(synth), windowsVoice, useWindows, selectWindows,
     geminiVoice, geminiStatus, selectGemini, enabled, error, queue, current, update, test, disable, clear, skip, enqueue };

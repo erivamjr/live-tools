@@ -46,6 +46,7 @@ export function ChatSpeechPanel({ reader }: { reader: ReturnType<typeof useChatS
           </label>
           <label><input type="checkbox" checked={settings.autoRead} onChange={(event) => update("autoRead", event.target.checked)} /> Ativar leitura ao conectar ao TikTok</label>
           {geminiVoice && <p className="speech-note">Ao usar o Gemini, o texto aprovado pelos filtros é enviado ao Google e consome a cota da API. A voz escolhida fica salva neste navegador.</p>}
+          {geminiVoice && <p className="speech-note">Se o Google falhar, o leitor tenta a voz do Windows ou a voz local em português do navegador. Sem voz alternativa, aguarda e tenta novamente, mantendo a leitura ativa.</p>}
           {!supported && !windowsVoice && <p className="speech-note">Abra o painel no Edge ou Chrome para usar a síntese de voz.</p>}
           {supported && !canSpeak && <p className="speech-note">Nenhuma voz local em português disponível. Adicione uma voz nas configurações de Fala do Windows e reabra o navegador.</p>}
           <div className="speech-sliders">
