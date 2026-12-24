@@ -311,7 +311,6 @@ export function useChatSpeech(connected = false) {
     setError("");
     waiting.current = [...waiting.current, {
       id: crypto.randomUUID(), text: followText("Fulano", config.current.followAnnouncement),
-      previewVoice: gemini.current || undefined,
     }];
     setQueue(waiting.current);
     pump();
