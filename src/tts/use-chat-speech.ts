@@ -2,7 +2,7 @@ import { apiFetch } from "../api";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Activity } from "../../shared/live";
 import { geminiVoices, type GeminiVoice } from "../../shared/gemini-voices";
-import { announce, defaults, queueLimit, speechText, type SpeechSettings } from "./filters";
+import { announce, defaults, followText, queueLimit, speechText, type SpeechSettings } from "./filters";
 import { speechRecovery } from "./recovery";
 
 const storageKey = "erlmatador-chat-speech-v1";
@@ -16,6 +16,8 @@ function loadSettings(): SpeechSettings {
       geminiVoice: geminiVoices.find((name) => name === saved.geminiVoice) ?? "",
       useWindows: saved.useWindows === true,
       autoRead: saved.autoRead !== false,
+      followEnabled: saved.followEnabled !== false,
+      followAnnouncement: typeof saved.followAnnouncement === "string" ? saved.followAnnouncement.slice(0, 300) : defaults.followAnnouncement,
       rate: saved.rate >= 0.5 && saved.rate <= 2 ? Number(saved.rate) : defaults.rate,
       volume: saved.volume >= 0 && saved.volume <= 1 && saved.volume !== null ? Number(saved.volume) : defaults.volume,
       maxLength: saved.maxLength >= 30 && saved.maxLength <= 300 ? Number(saved.maxLength) : defaults.maxLength,
@@ -304,6 +306,17 @@ export function useChatSpeech(connected = false) {
     clear();
   }
 
+  function testFollow() {
+    if (waiting.current.length >= queueLimit) return;
+    setError("");
+    waiting.current = [...waiting.current, {
+      id: crypto.randomUUID(), text: followText("Fulano", config.current.followAnnouncement),
+      previewVoice: gemini.current || undefined,
+    }];
+    setQueue(waiting.current);
+    pump();
+  }
+
   function update<K extends keyof SpeechSettings>(key: K, value: SpeechSettings[K]) {
     config.current = { ...config.current, [key]: value };
     setSettings(config.current);
@@ -348,5 +361,5 @@ export function useChatSpeech(connected = false) {
     if (enabledRef.current) pump();
   }
   return { settings, voices, supported: Boolean(synth), windowsVoice, useWindows, selectWindows,
-    geminiVoice, geminiStatus, selectGemini, enabled, error, queue, current, update, test, disable, clear, skip, enqueue };
+    geminiVoice, geminiStatus, selectGemini, enabled, error, queue, current, update, test, testFollow, disable, clear, skip, enqueue };
 }

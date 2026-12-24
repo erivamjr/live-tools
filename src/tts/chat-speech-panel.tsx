@@ -2,17 +2,17 @@ import { Volume2 } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { SectionMenu } from "@/components/section-menu";
-import { announce, queueLimit } from "./filters";
+import { announce, followText, queueLimit } from "./filters";
 import type { useChatSpeech } from "./use-chat-speech";
 import { GeminiPreview } from "./gemini-preview";
 import { geminiVoices } from "../../shared/gemini-voices";
 
-const sections = { voice: "Voz e áudio", phrase: "Frase do bot", filters: "Filtros", queue: "Fila" };
+const sections = { voice: "Voz e áudio", phrase: "Frase do bot", followers: "Novos seguidores", filters: "Filtros", queue: "Fila" };
 
 export function ChatSpeechPanel({ reader }: { reader: ReturnType<typeof useChatSpeech> }) {
   const [section, setSection] = useState<keyof typeof sections>("voice");
   const { settings, voices, supported, windowsVoice, useWindows, selectWindows, geminiVoice, geminiStatus, selectGemini,
-    enabled, error, queue, current, update, test, disable, clear, skip } = reader;
+    enabled, error, queue, current, update, test, testFollow, disable, clear, skip } = reader;
   const canSpeak = voices.length > 0 || windowsVoice || Boolean(geminiVoice);
   return (
     <section className="surface panel speech-panel" aria-labelledby="speech-title">
@@ -75,6 +75,16 @@ export function ChatSpeechPanel({ reader }: { reader: ReturnType<typeof useChatS
           </>}
           <div className="speech-actions"><Button variant="outline" disabled={!canSpeak || queue.length >= queueLimit} onClick={() => test()}>Testar frase</Button></div>
         </div>}
+      {section === "followers" && <div className="speech-settings">
+        <label><input type="checkbox" checked={settings.followEnabled} onChange={event => update("followEnabled", event.target.checked)} /> Dar boas-vindas por voz aos novos seguidores</label>
+        <label className="speech-field">Frase de boas-vindas
+          <textarea rows={4} maxLength={300} value={settings.followAnnouncement} onChange={event => update("followAnnouncement", event.target.value)} />
+        </label>
+        <p className="speech-note">Use {"{usuario}"} para o nome do novo seguidor. A frase usa a voz, velocidade e volume escolhidos e entra na fila de leitura.</p>
+        <p className="speech-note">Prévia · {followText("Fulano", settings.followAnnouncement)}</p>
+        <Button variant="outline" disabled={!canSpeak || queue.length >= queueLimit} onClick={testFollow}>Testar boas-vindas</Button>
+        <p className="speech-note">Para ler eventos reais, mantenha a leitura ativa e a conta conectada ao TikTok. As preferências ficam salvas neste navegador.</p>
+      </div>}
       {section === "filters" && <div className="speech-settings">
           <label><input type="checkbox" checked={settings.blockLinks} onChange={(event) => update("blockLinks", event.target.checked)} /> Ignorar mensagens com links</label>
           <label className="speech-field">Tamanho máximo · {settings.maxLength} caracteres

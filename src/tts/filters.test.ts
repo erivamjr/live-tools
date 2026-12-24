@@ -1,7 +1,18 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { simulate } from "../../server/events";
-import { announce, defaults, speechText } from "./filters";
+import { announce, defaults, followText, speechText } from "./filters";
+
+test("personaliza boas-vindas sem misturar com o formato ou filtros do chat", () => {
+  const follow = { ...simulate("follow"), user: "$& {nome}" };
+  const settings = { ...defaults, readUser: true, maxLength: 30, blockedWords: "lenda", followAnnouncement: "Bem-vindo, {usuario}! {nome}" };
+  assert.equal(speechText(follow, settings), "Bem-vindo, $& {nome}! $& {nome}");
+  assert.equal(speechText(follow, { ...settings, followEnabled: false }), null);
+  assert.equal(speechText(follow, { ...settings, blockedUsers: follow.user }), null);
+  assert.equal(followText("Ana", " "), defaults.followAnnouncement.replace("{usuario}", "Ana"));
+  assert.equal(followText("Ana", "Bem-vinda à tropa!"), "Bem-vinda à tropa!");
+  assert.equal(followText("Ana", "a".repeat(700)).length, 650);
+});
 
 test("personaliza a frase e usa o padrão quando fica vazia", () => {
   const chat = simulate("chat");

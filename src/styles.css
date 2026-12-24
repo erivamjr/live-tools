@@ -99,7 +99,7 @@ h1 { font-size: clamp(32px, 5vw, 50px); font-weight: 750; letter-spacing: -.05em
 .speech-settings { display: grid; gap: 10px; align-content: start; font-size: 13px; max-width: 600px; }
 .speech-panel h3 { font-size: 14px; font-weight: 700; }
 .speech-field { display: grid; gap: 5px; min-width: 0; }
-.speech-field select, .speech-field input:not([type=range]) { background: #110e19; border: 1px solid #40354f; border-radius: 8px; padding: 8px; width: 100%; }
+.speech-field textarea, .speech-field select, .speech-field input:not([type=range]) { background: #110e19; border: 1px solid #40354f; border-radius: 8px; padding: 8px; width: 100%; }
 .speech-panel input { accent-color: #a78bfa; }
 .speech-sliders { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; }
 .speech-actions { display: flex; flex-wrap: wrap; gap: 8px; }

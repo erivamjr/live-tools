@@ -89,6 +89,10 @@ O comando `setup` gera o Prisma Client e aplica a migração versionada em `pris
 
 ## Limitações da conexão
 
+### Boas-vindas por TTS
+
+Em **Leitor do chat → Novos seguidores**, ative ou desative as boas-vindas e personalize a frase (até 300 caracteres). Use `{usuario}` ou `{nome}` para inserir o nome do seguidor. A frase de exemplo vem preenchida e a preferência fica salva no navegador. O botão **Testar boas-vindas** usa “Fulano” e a voz selecionada. Eventos de seguidores reais ou simulados entram na mesma fila do chat, com os mesmos controles de voz, volume, velocidade e recuperação. A leitura precisa estar ativa; usuários bloqueados não recebem anúncio. Mensagens de chat continuam seguindo seus filtros e frase próprios. A captura de seguidores depende da integração não oficial e a fila permanece limitada a 20 mensagens.
+
 ### Recuperação do leitor de chat
 
 Falhas de voz não desativam a leitura nem alteram a preferência salva. Se o Gemini falhar, o leitor tenta o Windows do servidor quando disponível, ou uma voz local em português do navegador do espectador que está operando o painel. Na hospedagem Linux do Render, a alternativa é a voz do navegador, não a síntese do Windows no servidor. Sem alternativa, a fila limitada a 20 mensagens aguarda a nova tentativa automática. Falhas temporárias aguardam 30 segundos; respostas de cota aguardam de 60 segundos até 15 minutos, aumentando o intervalo a cada falha. Não há garantia de recuperação enquanto a cota estiver esgotada.
